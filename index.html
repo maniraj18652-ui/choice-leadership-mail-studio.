@@ -345,6 +345,12 @@ async function connectMicrosoft() {
   if (!account) {
     const login = await client.loginPopup({ scopes: GRAPH_SCOPES, prompt: "select_account" });
     account = login.account;
+  } else {
+    try {
+      await client.acquireTokenSilent({ scopes: GRAPH_SCOPES, account });
+    } catch (err) {
+      await client.acquireTokenPopup({ scopes: GRAPH_SCOPES, account });
+    }
   }
   if (!account) throw new Error("Microsoft sign-in did not return an account.");
   authStatus("Connected as " + (account.username || account.name || "Microsoft 365 user") + ". Formatted drafts are enabled.", "connected");
@@ -352,13 +358,12 @@ async function connectMicrosoft() {
 }
 async function getGraphToken() {
   const client = await getClient();
-  if (!account) await connectMicrosoft();
+  if (!account) throw new Error("Click Connect Microsoft 365 first, then create the formatted Outlook draft.");
   try {
     const token = await client.acquireTokenSilent({ scopes: ["Mail.ReadWrite"], account });
     return token.accessToken;
   } catch (err) {
-    const token = await client.acquireTokenPopup({ scopes: ["Mail.ReadWrite"], account });
-    return token.accessToken;
+    throw new Error("Your Microsoft 365 session needs attention. Click Connect Microsoft 365 again, then retry the draft.");
   }
 }
 async function graphFetch(url, options) {
@@ -379,7 +384,8 @@ async function graphFetch(url, options) {
   return data;
 }
 async function createDraft({ to, subject, html }) {
-  if (!activeConfig || !account) await connectMicrosoft();
+  await getClient();
+  if (!account) throw new Error("Click Connect Microsoft 365 in the left panel first, then create the formatted Outlook draft.");
   const message = {
     subject: String(subject || ""),
     body: { contentType: "HTML", content: String(html || "") },
