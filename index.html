@@ -264,37 +264,34 @@ async function openOutlook(){
     to=r?.email||'';
   }
 
-  // Open a tab immediately from the click gesture so popup blockers do not
-  // prevent the Outlook Web handoff while the rich clipboard is being prepared.
+  // Reserve the new tab during the user's click so the browser allows it.
   const outlookTab=window.open('about:blank','_blank');
   if(!outlookTab){
     notify('Please allow pop-ups for this site, then choose Open Outlook Web again.');
     return;
   }
 
+  // Copy rich HTML to the clipboard. Outlook Web deeplinks can prefill only
+  // plain text; the HTML version is ready to paste over that text in Outlook.
   const copied=await copyFormattedEmail(true);
 
-  // Outlook deeplinks only support plain text in the body. Prefill that readable
-  // fallback, while the matching HTML stays on the clipboard for a one-step
-  // replace operation in Outlook (click body, Ctrl+A, Ctrl+V).
-  const composeUrl=new URL('https://outlook.office.com/mail/deeplink/compose/');
-  if(to)composeUrl.searchParams.set('to',to);
-  composeUrl.searchParams.set('subject',d.subject);
-  composeUrl.searchParams.set('body',d.body);
+  // Build the compose URL with encodeURIComponent so spaces are %20 (never +).
+  // Encoding the full deeplink as redirectTo also preserves it through the
+  // Outlook sign-in redirect.
+  const params=[];
+  if(to)params.push('to='+encodeURIComponent(to));
+  params.push('subject='+encodeURIComponent(d.subject));
+  params.push('body='+encodeURIComponent(d.body));
+  const composeUrl='https://outlook.office.com/mail/deeplink/compose/?'+params.join('&');
+  const redirectTo=btoa(composeUrl).replace(/=+$/,'');
+  const outlookUrl='https://outlook.office.com/owa/?state=1&redirectTo='+encodeURIComponent(redirectTo);
 
-  // Outlook's first sign-in redirect can turn %20 into literal + characters.
-  // Use the redirectTo wrapper so the fully encoded deeplink survives sign-in.
-  composeUrl.search=composeUrl.search.replaceAll('+','%20').replaceAll('.','%2E');
-  const redirectUrl=new URL('https://outlook.office.com/owa/?state=1');
-  const redirectTo=btoa(composeUrl.toString()).replace(/=+$/,'');
-  redirectUrl.searchParams.set('redirectTo',redirectTo);
-
-  outlookTab.location.replace(redirectUrl.toString());
+  outlookTab.location.replace(outlookUrl);
   notify(copied
     ?(to
-      ?'Outlook Web is opening with To, subject and message prefilled. Click the body, press Ctrl+A, then Ctrl+V to apply the formatting.'
-      :'Outlook Web is opening with the subject and message prefilled. Add the recipient, then click the body, press Ctrl+A and Ctrl+V to apply the formatting.')
-    :'Outlook Web is opening with the subject and message prefilled as text. Rich formatting could not be copied; use Copy formatted email and try again.');
+      ?'Outlook Web is opening with the matched recipient, subject and message text. To apply formatting, click the message body, press Ctrl+A, then Ctrl+V.'
+      :'Outlook Web is opening with the subject and message text. Add the recipient, then click the message body, press Ctrl+A, then Ctrl+V to apply formatting.')
+    :'Outlook Web is opening with the recipient, subject and message text. Rich formatting could not be copied; use Copy formatted email and try again.');
 }
 function prepareAfterParse(parsed){recipients=parsed.recipients;matchContacts();if(!recipients.length){throw new Error('No recipient records could be extracted. The PDF may be scanned or use a different layout. Try a text-based PDF or provide a structured CSV.')}$('welcome').style.display='none';$('results').style.display='block';updateStats();const notes=$('parseNotes');if(parsed.pageNotes.length){notes.textContent='Review needed: '+parsed.pageNotes.join(' ');notes.classList.add('show')}else{notes.textContent='';notes.classList.remove('show')}selectedKey=recipients[0].key;renderList();selectRecipient(selectedKey);setStep(2);if(parsed.pageNotes.length)notify(`Imported with ${parsed.pageNotes.length} page review note(s). Check the extraction notes.`);else notify(`Ready: ${recipients.length} unique recipients consolidated.`)}
 
