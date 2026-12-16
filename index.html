@@ -261,7 +261,7 @@ function utf8Base64(value){
   let binary='';
   for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
   const encoded=btoa(binary);
-  return encoded.match(/.{1,76}/g)?.join('\\r\\n')||'';
+  return encoded.match(/.{1,76}/g)?.join('\r\n')||'';
 }
 function encodedHeader(value){
   const bytes=new TextEncoder().encode(String(value??''));
@@ -269,9 +269,9 @@ function encodedHeader(value){
   for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
   return '=?UTF-8?B?'+btoa(binary)+'?=';
 }
-function safeHeader(value){return String(value??'').replace(/[\\r\\n]+/g,' ').trim()}
+function safeHeader(value){return String(value??'').replace(/[\r\n]+/g,' ').trim()}
 function safeEmailFileName(value){
-  const slug=String(value||'Partner').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+  const slug=String(value||'Partner').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
   return 'Choice-Mutual-Fund-Congratulations-'+(slug||'Partner')+'.eml';
 }
 function buildEmlMessage({to,subject,body,htmlBody}){
@@ -284,17 +284,17 @@ function buildEmlMessage({to,subject,body,htmlBody}){
     ...(to?['To: '+safeHeader(to)]:[]),
     'Content-Type: multipart/alternative; boundary="'+boundary+'"'
   ];
-  const plain=String(body??'').replace(/\\r?\\n/g,'\\r\\n');
-  return headers.join('\\r\\n')+'\\r\\n\\r\\n'
-    +'--'+boundary+'\\r\\n'
-    +'Content-Type: text/plain; charset="UTF-8"\\r\\n'
-    +'Content-Transfer-Encoding: base64\\r\\n\\r\\n'
-    +utf8Base64(plain)+'\\r\\n'
-    +'--'+boundary+'\\r\\n'
-    +'Content-Type: text/html; charset="UTF-8"\\r\\n'
-    +'Content-Transfer-Encoding: base64\\r\\n\\r\\n'
-    +utf8Base64(htmlBody)+'\\r\\n'
-    +'--'+boundary+'--\\r\\n';
+  const plain=String(body??'').replace(/\r?\n/g,'\r\n');
+  return headers.join('\r\n')+'\r\n\r\n'
+    +'--'+boundary+'\r\n'
+    +'Content-Type: text/plain; charset="UTF-8"\r\n'
+    +'Content-Transfer-Encoding: base64\r\n\r\n'
+    +utf8Base64(plain)+'\r\n'
+    +'--'+boundary+'\r\n'
+    +'Content-Type: text/html; charset="UTF-8"\r\n'
+    +'Content-Transfer-Encoding: base64\r\n\r\n'
+    +utf8Base64(htmlBody)+'\r\n'
+    +'--'+boundary+'--\r\n';
 }
 function openOutlook(){
   const d=currentDraft();
