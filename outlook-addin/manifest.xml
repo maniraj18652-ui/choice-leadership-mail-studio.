@@ -30,7 +30,11 @@
       <Requirements><bt:Sets DefaultMinVersion="1.10"><bt:Set Name="Mailbox"/></bt:Sets></Requirements>
       <Hosts>
         <Host xsi:type="MailHost">
-          <Runtimes><Runtime resid="WebViewRuntime.Url"/></Runtimes>
+          <Runtimes>
+            <Runtime resid="WebViewRuntime.Url">
+              <Override type="javascript" resid="JSRuntime.Url"/>
+            </Runtime>
+          </Runtimes>
           <DesktopFormFactor>
             <FunctionFile resid="WebViewRuntime.Url"/>
             <ExtensionPoint xsi:type="LaunchEvent">
@@ -45,7 +49,10 @@
           <bt:Image id="Icon.64" DefaultValue="https://choice-leadership-mail-studio.onrender.com/outlook-addin/icon-64.png"/>
           <bt:Image id="Icon.128" DefaultValue="https://choice-leadership-mail-studio.onrender.com/outlook-addin/icon-128.png"/>
         </bt:Images>
-        <bt:Urls><bt:Url id="WebViewRuntime.Url" DefaultValue="https://choice-leadership-mail-studio.onrender.com/outlook-addin/commands.html"/></bt:Urls>
+        <bt:Urls>
+          <bt:Url id="WebViewRuntime.Url" DefaultValue="https://choice-leadership-mail-studio.onrender.com/outlook-addin/commands.html"/>
+          <bt:Url id="JSRuntime.Url" DefaultValue="https://choice-leadership-mail-studio.onrender.com/outlook-addin/launchevent.js"/>
+        </bt:Urls>
         <bt:ShortStrings><bt:String id="AddinName" DefaultValue="Choice Leadership Mail Studio"/></bt:ShortStrings>
         <bt:LongStrings><bt:String id="AddinDescription" DefaultValue="Automatically applies formatting to messages prepared by Choice Leadership Mail Studio."/></bt:LongStrings>
       </Resources>
