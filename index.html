@@ -43,7 +43,7 @@
     <div class="steps" aria-label="Workflow steps">
       <div class="step active" id="step1"><div class="step-num">01</div><div class="step-text"><b>Upload source</b><small>PDF and recipient contacts</small></div></div>
       <div class="step" id="step2"><div class="step-num">02</div><div class="step-text"><b>Review recipients</b><small>Check categories and ranks</small></div></div>
-      <div class="step" id="step3"><div class="step-num">03</div><div class="step-text"><b>Compose emails</b><small>Open Outlook Web and paste</small></div></div>
+      <div class="step" id="step3"><div class="step-num">03</div><div class="step-text"><b>Compose emails</b><small>Open Outlook Web · automatic formatting after setup</small></div></div>
     </div>
     <div class="grid">
       <aside class="card">
@@ -57,7 +57,8 @@
           <div class="field"><label>Writing style</label><select id="tone"><option value="leadership">Warm leadership note</option><option value="formal">Formal and distinguished</option><option value="concise">Concise and personal</option></select></div>
           <div class="field"><label class="signature-option"><input type="checkbox" id="includeLeadershipSignature" checked> Include leadership sign-off in the draft</label><span class="hint">Include the Deputy CEO's sign-off in the formatted email. Untick this if you prefer to add a signature from Outlook.</span></div>
           <div class="separator"></div>
-          <div class="field"><label>Outlook Web handoff · no mailbox connection</label><span class="hint">Open Outlook Web copies the rich-formatted message and opens a new compose window with the recipient, subject and a readable text version of the message already filled in. To apply the formatting, click inside the message body, press Ctrl+A, then Ctrl+V to replace the text version with the formatted copy. No mailbox permission is requested by this app.</span></div>
+          <div class="field"><label>Outlook Web handoff · no mailbox connection</label><span class="hint">Open Outlook Web creates a new message with the matched recipient and subject filled in. Keep manual rich-text paste as the default, or enable automatic HTML insertion after the Choice Outlook add-in has been deployed by your Microsoft 365 administrator.</span></div>
+          <div class="field"><label class="signature-option"><input type="checkbox" id="outlookAutoFormat"> Enable automatic Outlook formatting (IT add-in required)</label><span class="hint">After your administrator deploys the Choice Outlook add-in once, enable this setting. Outlook will insert the formatted message automatically when the compose window opens. Do not enable it before IT setup.</span></div>
           <div class="review-warning">If the recipient email is not matched, the To field stays blank. The subject and message body are still filled in. Sign in to Outlook Web normally if Microsoft asks.</div>
           <button class="btn btn-primary w100" id="analyzeBtn" disabled><span>Analyse PDF and generate drafts</span><span>→</span></button>
           <div class="loading" id="loading"><span class="spinner"></span><span id="loadingText">Reading PDF…</span></div>
@@ -86,7 +87,7 @@
               <div class="recipient-list" id="recipientList"></div>
             </div>
             <div class="card compose-card">
-              <div class="compose-head"><div><h2>03 · Leadership email draft</h2><p id="draftRecipientLabel">Select a recipient from the queue.</p></div><div class="compose-actions"><button class="btn btn-outline" id="copySubject" disabled>Copy subject</button><button class="btn btn-outline" id="copyBody" disabled>Copy body</button><button class="btn btn-soft" id="copyFormatted" disabled>Copy formatted email</button><button class="btn btn-outline" id="copyFull" disabled>Copy full email</button><button class="btn btn-gold" id="openOutlook" disabled>Open Outlook Web · paste formatted email ↗</button></div></div>
+              <div class="compose-head"><div><h2>03 · Leadership email draft</h2><p id="draftRecipientLabel">Select a recipient from the queue.</p></div><div class="compose-actions"><button class="btn btn-outline" id="copySubject" disabled>Copy subject</button><button class="btn btn-outline" id="copyBody" disabled>Copy body</button><button class="btn btn-soft" id="copyFormatted" disabled>Copy formatted email</button><button class="btn btn-outline" id="copyFull" disabled>Copy full email</button><button class="btn btn-gold" id="openOutlook" disabled>Open Outlook Web · insert formatted email ↗</button></div></div>
               <div class="compose-body" id="composer"><div class="welcome" style="min-height:270px;box-shadow:none;border:0"><h2 style="font-size:17px">Choose a recipient to begin.</h2><p>The draft will appear here with their achievements, category-specific appreciation and the leadership signature.</p></div></div>
             </div>
           </div>
@@ -256,6 +257,14 @@ async function copyFormattedEmail(silent=false){
     return true;
   }catch(err){if(!silent)notify('Could not copy rich formatting. Use Copy body or try Chrome/Edge on the hosted site.');return false;}
 }
+function encodeHtmlPayloadUtf8(value){
+  const bytes=new TextEncoder().encode(String(value??''));
+  let binary='';
+  for(let i=0;i<bytes.length;i+=0x8000){
+    binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  }
+  return btoa(binary);
+}
 async function openOutlook(){
   const d=currentDraft();
   let to='';
@@ -264,34 +273,46 @@ async function openOutlook(){
     to=r?.email||'';
   }
 
-  // Reserve the new tab during the user's click so the browser allows it.
   const outlookTab=window.open('about:blank','_blank');
   if(!outlookTab){
     notify('Please allow pop-ups for this site, then choose Open Outlook Web again.');
     return;
   }
 
-  // Copy rich HTML to the clipboard. Outlook Web deeplinks can prefill only
-  // plain text; the HTML version is ready to paste over that text in Outlook.
-  const copied=await copyFormattedEmail(true);
+  const automaticFormat=$('outlookAutoFormat')?.checked===true;
+  let bodyValue=d.body;
+  let copied=true;
 
-  // Build the compose URL with encodeURIComponent so spaces are %20 (never +).
-  // Encoding the full deeplink as redirectTo also preserves it through the
-  // Outlook sign-in redirect.
+  if(automaticFormat){
+    // The Outlook event-based add-in reads this token and replaces it with HTML.
+    // Keep this option off until the Choice add-in has been deployed by IT.
+    const payload=encodeHtmlPayloadUtf8(buildFormattedEmail(d.body));
+    bodyValue='[[CHOICE_HTML_BEGIN]]'+payload+'[[CHOICE_HTML_END]]';
+  }else{
+    copied=await copyFormattedEmail(true);
+  }
+
   const params=[];
   if(to)params.push('to='+encodeURIComponent(to));
   params.push('subject='+encodeURIComponent(d.subject));
-  params.push('body='+encodeURIComponent(d.body));
+  params.push('body='+encodeURIComponent(bodyValue));
   const composeUrl='https://outlook.office.com/mail/deeplink/compose/?'+params.join('&');
   const redirectTo=btoa(composeUrl).replace(/=+$/,'');
   const outlookUrl='https://outlook.office.com/owa/?state=1&redirectTo='+encodeURIComponent(redirectTo);
 
   outlookTab.location.replace(outlookUrl);
-  notify(copied
-    ?(to
-      ?'Outlook Web is opening with the matched recipient, subject and message text. To apply formatting, click the message body, press Ctrl+A, then Ctrl+V.'
-      :'Outlook Web is opening with the subject and message text. Add the recipient, then click the message body, press Ctrl+A, then Ctrl+V to apply formatting.')
-    :'Outlook Web is opening with the recipient, subject and message text. Rich formatting could not be copied; use Copy formatted email and try again.');
+
+  if(automaticFormat){
+    notify(to
+      ?'Opening Outlook Web. The Choice Outlook add-in will insert the formatted email automatically. If it does not, ask IT to confirm add-in deployment.'
+      :'Opening Outlook Web. Add the recipient if needed; the Choice Outlook add-in will insert the formatted email automatically.');
+  }else{
+    notify(copied
+      ?(to
+        ?'Outlook Web is opening with the matched recipient, subject and message text. To apply formatting, click the message body, press Ctrl+A, then Ctrl+V.'
+        :'Outlook Web is opening with the subject and message text. Add the recipient, then click the message body, press Ctrl+A, then Ctrl+V to apply formatting.')
+      :'Outlook Web is opening with the recipient, subject and message text. Rich formatting could not be copied; use Copy formatted email and try again.');
+  }
 }
 function prepareAfterParse(parsed){recipients=parsed.recipients;matchContacts();if(!recipients.length){throw new Error('No recipient records could be extracted. The PDF may be scanned or use a different layout. Try a text-based PDF or provide a structured CSV.')}$('welcome').style.display='none';$('results').style.display='block';updateStats();const notes=$('parseNotes');if(parsed.pageNotes.length){notes.textContent='Review needed: '+parsed.pageNotes.join(' ');notes.classList.add('show')}else{notes.textContent='';notes.classList.remove('show')}selectedKey=recipients[0].key;renderList();selectRecipient(selectedKey);setStep(2);if(parsed.pageNotes.length)notify(`Imported with ${parsed.pageNotes.length} page review note(s). Check the extraction notes.`);else notify(`Ready: ${recipients.length} unique recipients consolidated.`)}
 
@@ -301,6 +322,13 @@ $('contactsBtn').addEventListener('click',()=>$('contactsInput').click());$('con
 $('analyzeBtn').addEventListener('click',async()=>{if(!pdfFile)return;$('loading').classList.add('show');$('analyzeBtn').disabled=true;$('loadingText').textContent='Reading PDF pages…';try{const pages=await getPdfLines(pdfFile);extractedPages=pages;$('loadingText').textContent='Recognising categories and award recipients…';await new Promise(r=>setTimeout(r,50));const parsed=parsePages(pages);prepareAfterParse(parsed)}catch(err){console.error(err);notify(err.message||'Unable to analyse this PDF.');}finally{$('loading').classList.remove('show');$('analyzeBtn').disabled=!pdfFile}});
 $('searchRecipients').addEventListener('input',renderList);document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderList()}));$('copySubject').addEventListener('click',()=>copyText(currentDraft().subject));$('copyBody').addEventListener('click',()=>copyText(currentDraft().body));$('copyFormatted').addEventListener('click',()=>copyFormattedEmail(false));$('copyFull').addEventListener('click',()=>{const r=recipients.find(x=>x.key===selectedKey);copyText((r?.email?'To: '+r.email+'\n':'')+'Subject: '+currentDraft().subject+'\n\n'+currentDraft().body)});$('openOutlook').addEventListener('click',openOutlook);$('loadGeneric').addEventListener('click',showGeneric);
 ['senderName','senderTitle','brandName','tone','includeLeadershipSignature'].forEach(id=>$(id).addEventListener('change',()=>{updateStats();if(genericMode)showGeneric();else if(selectedKey)selectRecipient(selectedKey)}));
+try{
+  const autoFormatToggle=$('outlookAutoFormat');
+  if(autoFormatToggle){
+    autoFormatToggle.checked=localStorage.getItem('choiceOutlookAutoFormat')==='true';
+    autoFormatToggle.addEventListener('change',()=>localStorage.setItem('choiceOutlookAutoFormat',String(autoFormatToggle.checked)));
+  }
+}catch(e){ /* The app remains usable if browser storage is unavailable. */ }
 
 // Expose a tiny helper for QA without retaining uploaded file contents.
 window.choiceMailStudio = {getSummary:()=>({uniqueRecipients:recipients.length,totalAwards:recipients.reduce((n,r)=>n+r.awards.length,0),matchedEmails:recipients.filter(r=>r.email).length,segments:[...new Set(recipients.flatMap(r=>r.segments))]})};
