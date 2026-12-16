@@ -9,18 +9,30 @@ A browser-based Choice Mutual Fund leadership email drafting tool.
 4. Consolidate multiple awards per recipient.
 5. Match full recipient names against the master workbook and use the email ID only for exact matches.
 6. Edit and preview each personalised leadership email.
-7. Choose **Open Outlook Web**. The app copies the formatted HTML message to the clipboard and opens a new Outlook Web compose window.
-8. The matched recipient, subject and a readable plain-text version of the message are prefilled. Click inside the message body, press **Ctrl+A**, then **Ctrl+V** to replace the plain-text version with the formatted email, then review and send.
+7. Choose **Open Outlook Web**. The matched recipient (when available) and subject are prefilled.
+8. For manual mode, paste the rich-format clipboard copy with Ctrl+A, then Ctrl+V. For automatic mode, deploy the Choice Outlook add-in once through the organisation's Microsoft 365 administrator, then enable **Enable automatic Outlook formatting** in the app. Outlook will replace the transport token with the formatted HTML when the compose window opens.
 
-## Outlook Web handoff without app account connection
-This app does not sign in to Microsoft 365, request mailbox permissions, use Microsoft Graph, or send email. When the user chooses **Open Outlook Web**, it:
-- Copies the email body to the clipboard as both rich HTML and plain text.
-- Opens a new Outlook Web compose window using a redirect-safe deeplink.
-- Prefills the recipient when an exact name-to-email match exists, and pre-fills the subject.
-- Prefills the message body with a readable plain-text fallback.
-- Leaves the To field blank when no exact email match exists.
+## Outlook Web handoff
 
-The Outlook Web compose deeplink accepts plain text in its body parameter, not formatted HTML. To apply rich formatting, click inside the already-filled message body and press **Ctrl+A**, then **Ctrl+V** to replace it with the rich HTML clipboard copy. Outlook Web may ask the user to sign in to Outlook normally if there is no active browser session; the app itself does not connect to that mailbox or request access. A redirect wrapper is used to reduce the known first-sign-in issue that can convert spaces into plus signs in deeplink subject/body values.
+The website itself does not sign in to Microsoft 365, use Microsoft Graph, request a mailbox token, or send email.
+
+There are two handoff modes:
+
+- **Manual rich-text mode (default):** the app opens Outlook Web with a readable text body and copies the HTML version to the clipboard. The user clicks the message body, presses Ctrl+A and Ctrl+V to apply rich formatting.
+- **Automatic mode (requires the Choice Outlook add-in):** the app sends an encoded HTML transport token in the new-message body. The Outlook add-in handles the `OnNewMessageCompose` event and replaces the token with HTML using Outlook's native Office.js compose API. It preserves content outside the token range, including a separately inserted Outlook signature.
+
+The automatic add-in does not use Microsoft Graph, does not send messages, and does not request or store the user's Outlook password. It requires `ReadWriteItem` permission to update the message currently being composed. **A Microsoft 365 administrator must deploy this event-based add-in** (Microsoft 365 admin center → Settings → Integrated apps → Upload custom apps) before users enable automatic mode. Do not enable the app's automatic-format toggle before deployment; without the add-in, Outlook will display the transport token instead of the message.
+
+Add-in files:
+- Manifest: `outlook-addin/manifest.xml`
+- Runtime: `outlook-addin/commands.html`
+- Event handler: `outlook-addin/launchevent.js`
+- Deployment notes: `outlook-addin/README.md`
+
+Microsoft documentation:
+- Event-based activation and deployment: https://learn.microsoft.com/en-us/office/dev/add-ins/develop/event-based-activation
+- OnNewMessageCompose walkthrough: https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/on-new-compose-events-walkthrough
+- Outlook message body APIs: https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/insert-data-in-the-body
 
 ## Exact-name contact matching
 - Supports `.xlsx`, `.xls`, and `.csv`.
@@ -35,5 +47,7 @@ PDF and master data are processed locally in the browser. They are not uploaded 
 
 ## Limitations
 - Text-based PDFs only in this MVP; scanned/image-only PDFs need OCR.
-- The app cannot silently paste formatted HTML into Outlook Web. The handoff pre-fills a plain-text body and requires one manual Ctrl+A, Ctrl+V in the message body to apply rich formatting.
-- No application login/SSO is included. Do not distribute sensitive contact data or use it as an internal production system until organisational access control is added.
+- Automatic rich-text insertion requires the event-based Outlook add-in to be deployed by the organisation's Microsoft 365 administrator and a supported Outlook client.
+- Event-based activation is documented for Outlook on the web and new Outlook for Windows with Mailbox requirement set 1.10 or later.
+- No app login/SSO or Graph integration is included. The add-in only reads and updates the currently composed item.
+- Do not distribute sensitive contact data or use the prototype as an internal production system until organisational access control and required approvals are in place.
