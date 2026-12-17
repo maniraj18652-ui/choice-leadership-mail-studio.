@@ -325,7 +325,8 @@ function detectMasterColumns(rows){
     hs.forEach((h,index)=>{
       if(nameAliases.includes(h))return;
       let kind='';
-      if(/^ARN/.test(h)||h.includes('AMFIARN'))kind='ARN';
+      if(h.includes('ARN')&&h.includes('INA'))kind='ID';
+      else if(/^ARN/.test(h)||h.includes('AMFIARN'))kind='ARN';
       else if(/^INA/.test(h))kind='INA';
       else if(idAliases.includes(h)||(/REGISTRATION|LICENSE|LICENCE/.test(h)&&/(NO|NUMBER|ID|CODE)/.test(h)))kind='ID';
       if(kind)idCols.push({index,kind});
