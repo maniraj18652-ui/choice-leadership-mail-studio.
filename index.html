@@ -43,7 +43,7 @@
     <div class="steps" aria-label="Workflow steps">
       <div class="step active" id="step1"><div class="step-num">01</div><div class="step-text"><b>Upload source</b><small>PDF and recipient contacts</small></div></div>
       <div class="step" id="step2"><div class="step-num">02</div><div class="step-text"><b>Review recipients</b><small>Check categories and ranks</small></div></div>
-      <div class="step" id="step3"><div class="step-num">03</div><div class="step-text"><b>Compose emails</b><small>Open Outlook with prefilled email</small></div></div>
+      <div class="step" id="step3"><div class="step-num">03</div><div class="step-text"><b>Compose emails</b><small>Open Outlook with formatted draft</small></div></div>
     </div>
     <div class="grid">
       <aside class="card">
@@ -57,9 +57,10 @@
           <div class="field"><label>Writing style</label><select id="tone"><option value="leadership">Warm leadership note</option><option value="formal">Formal and distinguished</option><option value="concise">Concise and personal</option></select></div>
           <div class="field"><label class="signature-option"><input type="checkbox" id="includeLeadershipSignature" checked> Include leadership sign-off in the draft</label><span class="hint">Include the Deputy CEO's sign-off in the formatted email. Untick this if you prefer to add a signature from Outlook.</span></div>
           <div class="separator"></div>
-          <div class="field"><label>Outlook handoff · plain text</label><span class="hint">One click opens a new Outlook message with the subject and complete message body filled in. No formatting, add-in, clipboard or mailbox connection is used.</span></div>
-
-          <div class="review-warning">If the recipient email is not matched, the To field stays blank. The subject and message body are still filled in. Sign in to Outlook Web normally if Microsoft asks.</div>
+          <div class="field"><label>Outlook handoff · formatted email</label><span class="hint">The main button opens a new Outlook message with the recipient (when matched), subject and message. For automatic bold text, bullets and paragraph spacing, your Microsoft 365 administrator must deploy the Choice Outlook add-in once. The website does not connect to your mailbox.</span></div>
+          <div class="field"><label class="signature-option"><input type="checkbox" id="outlookAddinInstalled"> Choice Outlook formatting add-in has been installed by IT</label><span class="hint">Tick only after your Microsoft 365 administrator deploys the add-in. The main Outlook button will then insert the formatted HTML automatically.</span></div>
+          <div class="field"><a href="/outlook-addin/manifest.xml" target="_blank" rel="noopener" style="font-size:11px;color:#8b693c;font-weight:700">Download Choice Outlook add-in manifest</a> <span style="color:#8a969d;font-size:10px">·</span> <a href="/outlook-addin/README.md" target="_blank" rel="noopener" style="font-size:11px;color:#8b693c;font-weight:700">IT deployment instructions</a></div>
+          <div class="review-warning">If an exact recipient email is not found, Outlook opens with the To field blank. You can enter it before sending. The app never sends the email automatically.</div>
           <button class="btn btn-primary w100" id="analyzeBtn" disabled><span>Analyse PDF and generate drafts</span><span>→</span></button>
           <div class="loading" id="loading"><span class="spinner"></span><span id="loadingText">Reading PDF…</span></div>
           <div class="separator"></div>
@@ -87,7 +88,7 @@
               <div class="recipient-list" id="recipientList"></div>
             </div>
             <div class="card compose-card">
-              <div class="compose-head"><div><h2>03 · Leadership email draft</h2><p id="draftRecipientLabel">Select a recipient from the queue.</p></div><div class="compose-actions"><button class="btn btn-outline" id="copySubject" disabled>Copy subject</button><button class="btn btn-outline" id="copyBody" disabled>Copy body</button><button class="btn btn-outline" id="copyFull" disabled>Copy full email</button><button class="btn btn-gold" id="openOutlook" disabled>Open Outlook with prefilled email ↗</button></div></div>
+              <div class="compose-head"><div><h2>03 · Leadership email draft</h2><p id="draftRecipientLabel">Select a recipient from the queue.</p></div><div class="compose-actions"><button class="btn btn-outline" id="copySubject" disabled>Copy subject</button><button class="btn btn-outline" id="copyBody" disabled>Copy body</button><button class="btn btn-soft" id="copyFormatted" disabled>Copy formatted email</button><button class="btn btn-outline" id="copyFull" disabled>Copy full email</button><button class="btn btn-gold" id="openOutlook" disabled>Open formatted Outlook draft ↗</button></div></div>
               <div class="compose-body" id="composer"><div class="welcome" style="min-height:270px;box-shadow:none;border:0"><h2 style="font-size:17px">Choose a recipient to begin.</h2><p>The draft will appear here with their achievements, category-specific appreciation and the leadership signature.</p></div></div>
             </div>
           </div>
@@ -373,9 +374,43 @@ function setDraftEditors(d){
   $('draftBody').addEventListener('input',updateEmailPreview);
   updateEmailPreview();
 }
-function updateEmailPreview(){const el=$('emailPreview');if(el)el.textContent=$('draftBody')?.value||''}
+function formatEmailInline(value){
+  let html=escapeHtml(value);
+  html=html.replace(/Partners in Excellence Awards/g,'<strong>Partners in Excellence Awards</strong>');
+  html=html.replace(/Choice Mutual Fund/g,'<strong>Choice Mutual Fund</strong>');
+  html=html.replace(/AMFI/g,'<strong>AMFI</strong>');
+  return html;
+}
+function formatAwardHtml(value){
+  const raw=String(value||'').replace(/^[•–-]\s*/,'');
+  const m=raw.match(/^(Winner|1st Runner-up|2nd Runner-up)\s*[·—-]\s*(.*)$/i);
+  return m?'<strong>'+escapeHtml(m[1])+'</strong> &nbsp;'+formatEmailInline(m[2]):formatEmailInline(raw);
+}
+function buildFormattedEmail(body){
+  const blocks=String(body||'').replace(/\r\n/g,'\n').trim().split(/\n\s*\n/).filter(Boolean);
+  const rendered=[];
+  for(const block of blocks){
+    const lines=block.split('\n').map(x=>x.trim()).filter(Boolean);
+    if(!lines.length)continue;
+    if(/^Your achievements include:/i.test(lines[0])&&lines.length>1){
+      const items=lines.slice(1).map(x=>'<li style="margin:0 0 7px;padding-left:2px">'+formatAwardHtml(x)+'</li>').join('');
+      rendered.push('<p style="margin:0 0 7px"><strong>Your achievements include:</strong></p><ul style="margin:0 0 17px;padding-left:23px">'+items+'</ul>');
+    }else if(/^Dear\s+/i.test(lines[0])){
+      const m=lines[0].match(/^(Dear\s+)(.*?)(,?)$/i);
+      rendered.push('<p style="margin:0 0 16px">'+(m?escapeHtml(m[1])+'<strong>'+escapeHtml(m[2])+'</strong>'+escapeHtml(m[3]):formatEmailInline(lines[0]))+'</p>');
+    }else if(/^Warm regards,?$/i.test(lines[0])){
+      rendered.push('<p style="margin:20px 0 9px">Warm regards,</p>');
+    }else if(lines.length>=2&&/^(Deputy CEO|Deputy Chief Executive Officer|CEO|Chief Executive Officer)$/i.test(lines[1])){
+      rendered.push('<p style="margin:0 0 2px"><strong>'+formatEmailInline(lines[0])+'</strong><br><em>'+formatEmailInline(lines[1])+'</em>'+(lines[2]?'<br>'+formatEmailInline(lines[2]):'')+'</p>');
+    }else{
+      rendered.push('<p style="margin:0 0 14px">'+lines.map(formatEmailInline).join('<br>')+'</p>');
+    }
+  }
+  return '<div style="font-family:Aptos,Arial,Helvetica,sans-serif;font-size:14px;line-height:1.65;color:#34434c;max-width:680px">'+rendered.join('')+'</div>';
+}
+function updateEmailPreview(){const el=$('emailPreview');if(el)el.innerHTML=buildFormattedEmail($('draftBody')?.value||'')}
 function composerMarkup(extra=''){
-  return `${extra}<div class="subject-view"><label>Email subject</label><input class="draft-input" id="draftSubject" value=""></div><div class="body-view"><label>Email message</label><textarea class="draft-textarea" id="draftBody"></textarea></div><div class="formatted-preview-wrap"><div class="formatted-preview-title">Plain-text preview · Outlook message</div><div class="email-preview" id="emailPreview"></div></div><div class="compose-foot"><span>Outlook opens with this complete plain-text message already filled in. No formatting add-in, copy, paste or download is required.</span></div>`;
+  return `${extra}<div class="subject-view"><label>Email subject</label><input class="draft-input" id="draftSubject" value=""></div><div class="body-view"><label>Email message</label><textarea class="draft-textarea" id="draftBody"></textarea></div><div class="formatted-preview-wrap"><div class="formatted-preview-title">Formatted email preview · Outlook HTML</div><div class="email-preview" id="emailPreview"></div></div><div class="compose-foot"><span>The preview shows the rich HTML version. After IT deploys the Choice Outlook add-in once, the main Outlook button inserts this formatting automatically.</span></div>`;
 }
 function selectRecipient(key){
   selectedKey=key;genericMode=false;const r=recipients.find(x=>x.key===key);if(!r)return;renderList();const d=buildDraft(r);
@@ -389,35 +424,51 @@ function showGeneric(){
   $('composer').innerHTML=`<div class="to-line"><span class="to-label">To</span><span class="to-value missing-email">No recipient specified — add the intended distribution list in Outlook.</span></div><div class="review-warning">This is a generic community message. It does not include individual award names, ranks or zones.</div>${composerMarkup()}`;
   setDraftEditors(d);enableActions(true);$('openOutlook').dataset.key='';setStep(3);
 }
-function enableActions(on){['copySubject','copyBody','copyFull','openOutlook'].forEach(id=>$(id).disabled=!on)}
+function enableActions(on){['copySubject','copyBody','copyFormatted','copyFull','openOutlook'].forEach(id=>$(id).disabled=!on)}
 async function copyText(t){try{await navigator.clipboard.writeText(t);notify('Copied to clipboard.')}catch(e){const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();notify('Copied to clipboard.')}}
 function currentDraft(){return {subject:$('draftSubject')?.value||'',body:$('draftBody')?.value||''}}
-function openOutlook(){
+async function copyFormattedEmail(silent=false){
+  const d=currentDraft(),htmlBody=buildFormattedEmail(d.body);
+  try{
+    if(navigator.clipboard?.write&&window.ClipboardItem){
+      await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([htmlBody],{type:'text/html'}),'text/plain':new Blob([d.body],{type:'text/plain'})})]);
+    }else{
+      const holder=document.createElement('div');holder.contentEditable='true';holder.style.position='fixed';holder.style.left='-9999px';holder.innerHTML=htmlBody;document.body.appendChild(holder);
+      const range=document.createRange();range.selectNodeContents(holder);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+      const ok=document.execCommand('copy');selection.removeAllRanges();holder.remove();if(!ok)throw new Error('Rich-text clipboard copy is not supported.');
+    }
+    if(!silent)notify('Formatted email copied to clipboard.');
+    return true;
+  }catch(err){if(!silent)notify('Could not copy rich formatting in this browser.');return false;}
+}
+function encodeHtmlPayloadUtf8(value){const bytes=new TextEncoder().encode(String(value??''));let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary)}
+function getOutlookTargetUrl(bodyValue){
   const d=currentDraft();
   let to='';
-  if(!genericMode&&selectedKey){
-    const r=recipients.find(x=>x.key===selectedKey);
-    to=r?.email||'';
-  }
-
-  // Build a plain-text Outlook Web compose link and preserve it through sign-in.
+  if(!genericMode&&selectedKey){const r=recipients.find(x=>x.key===selectedKey);to=r?.email||'';}
   const targetURL=new URL('https://outlook.office.com/mail/deeplink/compose/');
   if(to)targetURL.searchParams.set('to',to);
   targetURL.searchParams.set('subject',d.subject);
-  targetURL.searchParams.set('body',d.body);
+  targetURL.searchParams.set('body',bodyValue);
   targetURL.search=targetURL.search.replaceAll('+','%20').replaceAll('.','%2E');
-
   const redirectURL=new URL('https://outlook.office.com/owa/?state=1');
   redirectURL.searchParams.set('redirectTo',btoa(targetURL.toString()).replaceAll('=',''));
-
-  const outlookTab=window.open(redirectURL.toString(),'_blank');
-  if(!outlookTab){
-    notify('Please allow pop-ups for this website, then click Open Outlook with prefilled email again.');
-    return;
+  return redirectURL.toString();
+}
+function openOutlook(){
+  const d=currentDraft();
+  const addinReady=$('outlookAddinInstalled')?.checked===true;
+  let bodyValue=d.body;
+  if(addinReady){
+    const payload=encodeHtmlPayloadUtf8(buildFormattedEmail(d.body));
+    bodyValue='[[CHOICE_HTML_BEGIN]]'+payload+'[[CHOICE_HTML_END]]';
   }
-  notify(to
-    ?'Opening Outlook with the matched recipient, subject and complete plain-text message already filled in.'
-    :'Opening Outlook with the subject and complete plain-text message. Enter the recipient in To.');
+  const outlookTab=window.open(getOutlookTargetUrl(bodyValue),'_blank');
+  if(!outlookTab){notify('Please allow pop-ups for this website, then click Open formatted Outlook draft again.');return;}
+  const to=(!genericMode&&selectedKey)?(recipients.find(x=>x.key===selectedKey)?.email||''):'';
+  notify(addinReady
+    ?(to?'Opening Outlook with the matched recipient and subject. The Choice add-in will insert the formatted HTML.':'Opening Outlook with the subject and formatted message. Enter the recipient in To.')
+    :(to?'Opening Outlook with the recipient, subject and complete message. Text layout is prefilled; enable the IT add-in for HTML formatting.':'Opening Outlook with the subject and complete message. Enter the recipient in To. The IT add-in enables HTML formatting.'));
 }
 function prepareAfterParse(parsed){recipients=parsed.recipients;matchContacts();if(!recipients.length){throw new Error('No recipient records could be extracted. The PDF may be scanned or use a different layout. Try a text-based PDF or provide a structured CSV.')}$('welcome').style.display='none';$('results').style.display='block';updateStats();const notes=$('parseNotes');if(parsed.pageNotes.length){notes.textContent='Review needed: '+parsed.pageNotes.join(' ');notes.classList.add('show')}else{notes.textContent='';notes.classList.remove('show')}selectedKey=recipients[0].key;renderList();selectRecipient(selectedKey);setStep(2);if(parsed.pageNotes.length)notify(`Imported with ${parsed.pageNotes.length} page review note(s). Check the extraction notes.`);else notify(`Ready: ${recipients.length} unique recipients consolidated.`)}
 
@@ -425,7 +476,9 @@ $('pdfDrop').addEventListener('click',()=>$('pdfInput').click());$('pdfDrop').ad
 function setPdf(f){pdfFile=f;$('pdfName').textContent=f.name;$('pdfSize').textContent=bytes(f.size);$('pdfMeta').classList.add('show');$('analyzeBtn').disabled=false} $('pdfInput').addEventListener('change',e=>{if(e.target.files[0])setPdf(e.target.files[0])});$('removePdf').addEventListener('click',()=>{pdfFile=null;$('pdfInput').value='';$('pdfMeta').classList.remove('show');$('analyzeBtn').disabled=true});
 $('contactsBtn').addEventListener('click',()=>$('contactsInput').click());$('contactsInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const result=await parseMasterFile(f);contactMap=result.map;contactsFile=f;$('contactsName').textContent=f.name;$('contactsCount').textContent=`${contactMap.size} exact-name records${result.sheetName?' · sheet: '+result.sheetName:''}`;$('contactsMeta').classList.add('show');if(recipients.length){matchContacts();updateStats();renderList();if(selectedKey)selectRecipient(selectedKey)}const matches=recipients.filter(r=>r.emailStatus==='matched').length;if(recipients.length)notify(`${contactMap.size} master names loaded. ${matches} exact email match(es) found.`);else notify(`${contactMap.size} exact-name records loaded. Upload and analyse the awards PDF to match email IDs.`)}catch(err){notify(err.message||'Unable to read the master file.')}finally{e.target.value=''}});$('removeContacts').addEventListener('click',()=>{contactMap=new Map();contactsFile=null;$('contactsInput').value='';$('contactsMeta').classList.remove('show');if(recipients.length){matchContacts();updateStats();renderList();if(selectedKey)selectRecipient(selectedKey)}});$('downloadEmailReport').addEventListener('click',downloadEmailMatchReport);
 $('analyzeBtn').addEventListener('click',async()=>{if(!pdfFile)return;$('loading').classList.add('show');$('analyzeBtn').disabled=true;$('loadingText').textContent='Reading PDF pages…';try{const pages=await getPdfLines(pdfFile);extractedPages=pages;$('loadingText').textContent='Recognising categories and award recipients…';await new Promise(r=>setTimeout(r,50));const parsed=parsePages(pages);prepareAfterParse(parsed)}catch(err){console.error(err);notify(err.message||'Unable to analyse this PDF.');}finally{$('loading').classList.remove('show');$('analyzeBtn').disabled=!pdfFile}});
-$('searchRecipients').addEventListener('input',renderList);document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderList()}));$('copySubject').addEventListener('click',()=>copyText(currentDraft().subject));$('copyBody').addEventListener('click',()=>copyText(currentDraft().body));$('copyFull').addEventListener('click',()=>{const r=recipients.find(x=>x.key===selectedKey);copyText((r?.email?'To: '+r.email+'\n':'')+'Subject: '+currentDraft().subject+'\n\n'+currentDraft().body)});$('openOutlook').addEventListener('click',openOutlook);$('loadGeneric').addEventListener('click',showGeneric);
+$('searchRecipients').addEventListener('input',renderList);document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderList()}));$('copySubject').addEventListener('click',()=>copyText(currentDraft().subject));$('copyBody').addEventListener('click',()=>copyText(currentDraft().body));$('copyFormatted').addEventListener('click',()=>copyFormattedEmail(false));$('copyFull').addEventListener('click',()=>{const r=recipients.find(x=>x.key===selectedKey);copyText((r?.email?'To: '+r.email+'\n':'')+'Subject: '+currentDraft().subject+'\n\n'+currentDraft().body)});$('openOutlook').addEventListener('click',openOutlook);
+const addinInstalledToggle=$('outlookAddinInstalled');
+if(addinInstalledToggle){addinInstalledToggle.checked=localStorage.getItem('choiceOutlookAddinInstalled')==='true';addinInstalledToggle.addEventListener('change',()=>localStorage.setItem('choiceOutlookAddinInstalled',String(addinInstalledToggle.checked)));}$('loadGeneric').addEventListener('click',showGeneric);
 ['senderName','senderTitle','brandName','tone','includeLeadershipSignature'].forEach(id=>$(id).addEventListener('change',()=>{updateStats();if(genericMode)showGeneric();else if(selectedKey)selectRecipient(selectedKey)}));
 // Expose a tiny helper for QA without retaining uploaded file contents.
 window.choiceMailStudio = {getSummary:()=>({uniqueRecipients:recipients.length,totalAwards:recipients.reduce((n,r)=>n+r.awards.length,0),matchedEmails:recipients.filter(r=>r.email).length,segments:[...new Set(recipients.flatMap(r=>r.segments))],registrationIds:recipients.reduce((n,r)=>n+(r.identifiers?.length||0),0)})};
