@@ -319,8 +319,8 @@ $('searchRecipients').addEventListener('input',renderList);document.querySelecto
 try{
   const autoFormatToggle=$('outlookAutoFormat');
   if(autoFormatToggle){
-    autoFormatToggle.checked=localStorage.getItem('choiceOutlookAutoFormat')==='true';
-    autoFormatToggle.addEventListener('change',()=>localStorage.setItem('choiceOutlookAutoFormat',String(autoFormatToggle.checked)));
+    autoFormatToggle.checked=localStorage.getItem('choiceOutlookAutoFormatAfterITInstall')==='true';
+    autoFormatToggle.addEventListener('change',()=>localStorage.setItem('choiceOutlookAutoFormatAfterITInstall',String(autoFormatToggle.checked)));
   }
 }catch(e){ /* The app remains usable if browser storage is unavailable. */ }
 
