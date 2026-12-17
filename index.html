@@ -565,7 +565,7 @@ function getOutlookTargetUrl(bodyValue){
   const params=[];
   if(to)params.push('to='+encodeURIComponent(to));
   params.push('subject='+encodeURIComponent(d.subject));
-  params.push('body='+encodeURIComponent(String(bodyValue??d.body).replace(/\\r?\\n/g,'\\r\\n')));
+  params.push('body='+encodeURIComponent(String(bodyValue??d.body).replace(/\r?\n/g,'\r\n')));
   // Encode values individually. Never alter the host (periods in outlook.office.com).
   return base+'?'+params.join('&');
 }
