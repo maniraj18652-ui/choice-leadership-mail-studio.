@@ -334,7 +334,7 @@ function detectMasterColumns(rows){
   }
   return null;
 }
-function validEmail(s){return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(s||'').trim())}
+function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s||'').trim())}
 function normalizeIdentifier(value,kind=''){
   let raw=String(value??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(!raw)return '';
@@ -343,7 +343,7 @@ function normalizeIdentifier(value,kind=''){
   else if(raw.startsWith('INA')){prefix='INA';raw=raw.slice(3);}
   else if(kind==='ARN'||kind==='INA')prefix=kind;
   else prefix='ID';
-  if(/^\\d+$/.test(raw))raw=raw.replace(/^0+(?=\\d)/,'');
+  if(/^\d+$/.test(raw))raw=raw.replace(/^0+(?=\d)/,'');
   return prefix+raw;
 }
 function identifierLookupKeys(value){
@@ -351,7 +351,7 @@ function identifierLookupKeys(value){
   if(!exact)return [];
   const keys=[exact];
   const digits=exact.replace(/^(ARN|INA|ID)/,'');
-  if((exact.startsWith('ARN')||exact.startsWith('INA'))&&/^\\d+$/.test(digits))keys.push('ID'+digits);
+  if((exact.startsWith('ARN')||exact.startsWith('INA'))&&/^\d+$/.test(digits))keys.push('ID'+digits);
   return [...new Set(keys)];
 }
 function addContactEntry(map,key,name,email){
@@ -364,7 +364,7 @@ function addContactEntry(map,key,name,email){
   else entry.blankEmailRows++;
 }
 function addMasterRow(nameMap,idMap,row,cols){
-  const cleanName=cols.nameIdx>=0?String(row[cols.nameIdx]??'').trim().replace(/\\s+/g,' '):'';
+  const cleanName=cols.nameIdx>=0?String(row[cols.nameIdx]??'').trim().replace(/\s+/g,' '):'';
   const email=String(row[cols.emailIdx]??'').trim();
   if(cleanName)addContactEntry(nameMap,exactNameKey(cleanName),cleanName,email);
   for(const col of cols.idCols){
