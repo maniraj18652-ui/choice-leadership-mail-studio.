@@ -277,36 +277,37 @@ function openOutlook(){
   let bodyValue=d.body;
 
   if(automaticFormat){
-    // The Choice Outlook event-based add-in replaces this token with formatted HTML.
-    // Enable this mode only after the add-in has been deployed by the M365 administrator.
+    // The Choice Outlook event-based add-in replaces this transport token with HTML.
     const payload=encodeHtmlPayloadUtf8(buildFormattedEmail(d.body));
     bodyValue='[[CHOICE_HTML_BEGIN]]'+payload+'[[CHOICE_HTML_END]]';
   }
 
-  const params=[];
-  if(to)params.push('to='+encodeURIComponent(to));
-  params.push('subject='+encodeURIComponent(d.subject));
-  params.push('body='+encodeURIComponent(bodyValue));
-  const composeUrl='https://outlook.office.com/mail/deeplink/compose/?'+params.join('&');
-  const redirectTo=btoa(composeUrl).replace(/=+$/,'');
-  const outlookUrl='https://outlook.office.com/owa/?state=1&redirectTo='+encodeURIComponent(redirectTo);
+  // Match the Outlook Web sign-in-safe deeplink format: preserve %20 through
+  // authentication and escape periods before Base64-encoding the target URL.
+  const targetURL=new URL('https://outlook.office.com/mail/deeplink/compose/');
+  if(to)targetURL.searchParams.set('to',to);
+  targetURL.searchParams.set('subject',d.subject);
+  targetURL.searchParams.set('body',bodyValue);
+  targetURL.search=targetURL.search.replaceAll('+','%20').replaceAll('.','%2E');
 
-  // Open Outlook directly from the user's click. No download or manual paste.
-  const outlookTab=window.open(outlookUrl,'_blank');
+  const redirectURL=new URL('https://outlook.office.com/owa/?state=1');
+  redirectURL.searchParams.set('redirectTo',btoa(targetURL.toString()).replaceAll('=',''));
+
+  // Open the Outlook redirect from the user's click; Outlook should resolve it
+  // to a new compose window after using the current Microsoft 365 session.
+  const outlookTab=window.open(redirectURL.toString(),'_blank');
   if(!outlookTab){
     notify('Please allow pop-ups for this website, then click Open Outlook with prefilled email again.');
     return;
   }
 
-  if(automaticFormat){
-    notify(to
-      ?'Outlook Web is opening with To and subject filled. The Choice Outlook add-in will insert the formatted HTML.'
-      :'Outlook Web is opening with subject and formatted message. Add the recipient in To. The Choice Outlook add-in will insert the HTML.');
-  }else{
-    notify(to
-      ?'Outlook Web is opening with the matched recipient, subject and complete message body already filled in.'
-      :'Outlook Web is opening with the subject and complete message body filled in. Enter the recipient in To.');
-  }
+  notify(automaticFormat
+    ?(to
+      ?'Opening a new Outlook message with To and subject filled. The Choice Outlook add-in will insert the formatted HTML.'
+      :'Opening a new Outlook message with subject and formatted content. Enter the recipient in To; the Choice Outlook add-in will insert the HTML.')
+    :(to
+      ?'Opening a new Outlook message with the matched recipient, subject and full message body prefilled.'
+      :'Opening a new Outlook message with the subject and full message body prefilled. Enter the recipient in To.'));
 }
 function prepareAfterParse(parsed){recipients=parsed.recipients;matchContacts();if(!recipients.length){throw new Error('No recipient records could be extracted. The PDF may be scanned or use a different layout. Try a text-based PDF or provide a structured CSV.')}$('welcome').style.display='none';$('results').style.display='block';updateStats();const notes=$('parseNotes');if(parsed.pageNotes.length){notes.textContent='Review needed: '+parsed.pageNotes.join(' ');notes.classList.add('show')}else{notes.textContent='';notes.classList.remove('show')}selectedKey=recipients[0].key;renderList();selectRecipient(selectedKey);setStep(2);if(parsed.pageNotes.length)notify(`Imported with ${parsed.pageNotes.length} page review note(s). Check the extraction notes.`);else notify(`Ready: ${recipients.length} unique recipients consolidated.`)}
 
