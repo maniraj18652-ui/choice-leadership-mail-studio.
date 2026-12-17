@@ -9,8 +9,8 @@ A browser-based Choice Mutual Fund leadership email drafting tool.
 4. Consolidate multiple awards per recipient.
 5. Match full recipient names against the master workbook and use the email ID only for exact matches.
 6. Edit and preview each personalised leadership email.
-7. Choose **Open Outlook Web**. The matched recipient (when available) and subject are prefilled.
-8. For manual mode, paste the rich-format clipboard copy with Ctrl+A, then Ctrl+V. For automatic mode, deploy the Choice Outlook add-in once through the organisation's Microsoft 365 administrator, then enable **Enable automatic Outlook formatting** in the app. Outlook will replace the transport token with the formatted HTML when the compose window opens.
+7. Click **Open Outlook with prefilled email**. Outlook Web opens with the matched recipient (when available), subject and complete message body already filled in. If no exact recipient email is matched, leave To blank and enter it in Outlook.
+8. The default one-click handoff fills the complete message body as text with paragraph breaks and bullets; no copy, paste or download is required. For automatic bold/italic HTML styling, deploy the Choice Outlook add-in once through the organisation's Microsoft 365 administrator, then enable **Enable automatic Outlook formatting** in the app.
 
 ## Outlook Web handoff
 
@@ -18,7 +18,7 @@ The website itself does not sign in to Microsoft 365, use Microsoft Graph, reque
 
 There are two handoff modes:
 
-- **Manual rich-text mode (default):** the app opens Outlook Web with a readable text body and copies the HTML version to the clipboard. The user clicks the message body, presses Ctrl+A and Ctrl+V to apply rich formatting.
+- **Direct Outlook mode (default):** one click opens Outlook Web with the matched recipient (when available), subject and complete message body already filled. The default body includes paragraphs and bullets as text; no paste or download is needed.
 - **Automatic mode (requires the Choice Outlook add-in):** the app sends an encoded HTML transport token in the new-message body. The Outlook add-in handles the `OnNewMessageCompose` event and replaces the token with HTML using Outlook's native Office.js compose API. It preserves content outside the token range, including a separately inserted Outlook signature.
 
 The automatic add-in does not use Microsoft Graph, does not send messages, and does not request or store the user's Outlook password. It requires `ReadWriteItem` permission to update the message currently being composed. **A Microsoft 365 administrator must deploy this event-based add-in** (Microsoft 365 admin center → Settings → Integrated apps → Upload custom apps) before users enable automatic mode. Do not enable the app's automatic-format toggle before deployment; without the add-in, Outlook will display the transport token instead of the message.
