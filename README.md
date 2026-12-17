@@ -1,36 +1,25 @@
 # Choice Leadership Mail Studio
 
-A browser-based Choice Mutual Fund leadership email drafting tool.
-
-## Current AMFI winners PDF format
-The app supports the 14-page **AMFI Partners in Excellence Awards for FY 2025-2026** winners list. It extracts winner, first runner-up and second runner-up records from:
-- Individual Mutual Fund Distributors: four city bands across six award categories.
-- Non-Individual Distributors: Bank, National Distributor / Fintech and Other Non-Individual groups across three award categories.
-- Women Mutual Fund Distributors: three city bands across New Investor Addition and Net Sales.
-- Long Term Awardees: New SIP and two Incremental AUM categories across three experience bands.
-- Registered Investment Advisers (INA Only): two Incremental AUM categories and three ranks.
-
-The parser retains each candidate's ARN or INA registration number, award category, rank, city band or experience band, and source PDF page. Multiple awards for the same exact candidate are consolidated. Contact matching remains exact-name only.
+A browser-based Choice Mutual Fund leadership email drafting tool for the AMFI Partners in Excellence Awards FY 2025–2026 winners list.
 
 ## Workflow
-1. Upload the AMFI winners PDF.
-2. Upload the recipient master Excel workbook or CSV.
-3. Extract the candidate list and consolidate multiple award entries for the same candidate.
-4. Match full recipient names against the master workbook and use an email ID only for exact matches.
-5. Review each candidate's award details, registration ID and email match status.
-6. Edit and preview the personalised leadership email.
-7. Click **Open Outlook with prefilled email**. Outlook Web opens with the matched recipient (when available), subject and complete message body already filled in. If no exact recipient email is matched, the To field is left blank for entry in Outlook.
+1. Upload the AMFI winners PDF and recipient master Excel workbook.
+2. Extract winners, runner-ups, ARN / INA identifiers, categories and city or experience bands.
+3. Consolidate multiple recognitions for the same candidate and exact-match the name to the contact workbook.
+4. Select a candidate, review the extracted awards, edit the subject and message, and preview the formatted HTML.
+5. Click **Open formatted Outlook draft**. A new Outlook message opens with the matched recipient (when found), subject and message content. Review it and click **Send** yourself.
 
-## Outlook Web handoff
-The website itself does not sign in to Microsoft 365, use Microsoft Graph, request a mailbox token, or send email. Outlook Web may require the user to sign in to Outlook normally in the browser. The default compose link fills the message body as plain text with paragraph breaks and bullets; automatic bold/italic HTML styling requires the separately supplied Outlook event-based add-in to be deployed by the organisation's Microsoft 365 administrator.
+## Automatic Outlook formatting
+The app can insert the HTML version automatically into Outlook through the included event-based Office add-in. The add-in replaces the app's temporary HTML transport marker with the formatted message using Outlook's Office.js compose API. It does not use Microsoft Graph, does not ask for the user's Outlook password, and does not send messages. It requires `ReadWriteItem` permission for the currently composed email.
 
-## Exact-name contact matching
-- Supports .xlsx, .xls and .csv.
-- Scans all worksheets with recognised Name and Email ID column headers.
-- Normalises case and repeated spaces, but does not perform partial or fuzzy matching.
-- Conflicting email IDs for the same exact name are flagged for review.
-- If no exact recipient match exists, Outlook Web opens with the To field blank.
-- ARN and INA registration IDs are shown alongside each recipient and included in the email match report.
+**One-time setup is required:** a Microsoft 365 administrator must deploy `outlook-addin/manifest.xml` to the intended users or group using Microsoft 365 admin center → Settings → Integrated apps → Upload custom apps. After deployment, refresh Outlook Web and tick **Choice Outlook formatting add-in has been installed by IT** in the website. The main button then sends the HTML marker for the installed add-in to replace automatically.
 
-## Privacy and limitations
-PDF and master data are processed locally in the browser and are not uploaded to an application backend. Text-based PDFs are supported; scanned/image-only PDFs need OCR. Do not distribute sensitive contact data or use the prototype as an internal production system until organisational access control and required approvals are in place.
+Do not tick the add-in option before deployment. Without the add-in, Outlook will show the temporary marker rather than the formatted message. Leave it unticked to use the plain-text Outlook prefill fallback.
+
+Microsoft documentation:
+- Event-based activation: https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/autolaunch
+- New-message compose event: https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/on-new-compose-events-walkthrough
+- Outlook body API: https://learn.microsoft.com/en-us/javascript/api/outlook/office.body?view=office-js
+
+## Privacy
+PDF and master data are processed locally in the browser. The app has no Microsoft Graph sign-in, does not connect to or store Outlook credentials, and does not send emails. The user reviews and sends each message in Outlook.
