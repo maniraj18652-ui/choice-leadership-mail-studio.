@@ -14,6 +14,8 @@ A browser-based Choice Mutual Fund leadership email drafting tool.
 
 ## Outlook Web handoff
 
+The compose URL uses Outlook's sign-in-safe `redirectTo` pattern: the target compose URL is encoded with spaces preserved as `%20`, periods escaped, and then passed through the OWA authentication route. This is intended to prevent Outlook from falling back to the inbox after sign-in.
+
 The website itself does not sign in to Microsoft 365, use Microsoft Graph, request a mailbox token, or send email.
 
 There are two handoff modes:
