@@ -50,7 +50,7 @@
         <div class="card-head"><h2>01 · Source documents</h2><p>Upload the AMFI FY 2025–2026 winners PDF. Add a contacts file to prefill recipient email addresses.</p></div>
         <div class="card-body">
           <div class="field"><label>Awards PDF</label><div class="dropzone" id="pdfDrop" tabindex="0" role="button" aria-label="Upload awards PDF"><div class="upload-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div><b>Drop your PDF here</b><p>or tap to browse · PDF up to 30 MB</p></div><input id="pdfInput" type="file" accept="application/pdf,.pdf" hidden><div class="file-meta" id="pdfMeta"><div class="file-icon">PDF</div><div class="file-info"><b id="pdfName"></b><small id="pdfSize"></small></div><button class="remove-file" id="removePdf" title="Remove PDF">×</button></div></div>
-          <div class="field"><label>Recipient master data <span style="font-weight:400;text-transform:none;letter-spacing:0">(recommended)</span></label><button class="btn btn-outline w100" id="contactsBtn">＋ Upload master Excel</button><input id="contactsInput" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden><span class="hint">Upload the master workbook with Name and Email ID columns. Exact full-name matching only: same spelling and punctuation, case-insensitive, with extra spaces ignored. No fuzzy or partial matching.</span><div class="file-meta" id="contactsMeta"><div class="file-icon">XLS</div><div class="file-info"><b id="contactsName"></b><small id="contactsCount"></small></div><button class="remove-file" id="removeContacts" title="Remove master data">×</button></div></div>
+          <div class="field"><label>Recipient master data <span style="font-weight:400;text-transform:none;letter-spacing:0">(recommended)</span></label><button class="btn btn-outline w100" id="contactsBtn">＋ Upload master Excel</button><input id="contactsInput" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden><span class="hint">Upload the master workbook with Email ID plus ARN No. / INA Registration No. columns. The app matches ARN / INA registration IDs first, then falls back to an exact full-name match. No fuzzy name matching.</span><div class="file-meta" id="contactsMeta"><div class="file-icon">XLS</div><div class="file-info"><b id="contactsName"></b><small id="contactsCount"></small></div><button class="remove-file" id="removeContacts" title="Remove master data">×</button></div></div>
           <div class="separator"></div>
           <div class="field"><label>Leadership sign-off</label><input id="senderName" value="Manish Jain" placeholder="Sender name"></div>
           <div class="two"><div class="field"><label>Designation</label><input id="senderTitle" value="Deputy CEO"></div><div class="field"><label>Organisation</label><input id="brandName" value="Choice Mutual Fund"></div></div>
@@ -128,7 +128,7 @@ const categories = [
   {key:'ina_incremental_aum_income_debt_arbitrage',name:'Incremental AUM of Income, Debt and Arbitrage',aliases:['INCREMENTAL AUM OF INCOME, DEBT AND ARBITRAGE'],copy:'Your achievement in incremental AUM across income, debt and arbitrage schemes reflects your contribution to the investment advisory ecosystem.'},
   {key:'new_intermediary',name:'Most Enterprising New Intermediary',aliases:['MOST ENTERPRISING NEW INTERMEDIARY'],copy:'Your entrepreneurial spirit, initiative and enthusiasm make this recognition especially meaningful.'}
 ];
-let pdfFile=null, contactsFile=null, contactMap=new Map(), recipients=[], selectedKey=null, activeFilter='all', genericMode=false, extractedPages=[];
+let pdfFile=null, contactsFile=null, contactMap=new Map(), contactIdMap=new Map(), recipients=[], selectedKey=null, activeFilter='all', genericMode=false, extractedPages=[];
 
 function escapeHtml(s){return String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))}
 function notify(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.classList.remove('show'),2500)}
@@ -313,15 +313,131 @@ function parsePages(pages){
 }
 function parseDelimitedRows(text){const rows=[];let row=[],v='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==="\""&&quoted&&n==="\""){v+='"';i++}else if(c==='"'){quoted=!quoted}else if(c===','&&!quoted){row.push(v.trim());v=''}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&n==='\n')i++;row.push(v.trim());if(row.some(x=>x))rows.push(row);row=[];v=''}else v+=c}row.push(v.trim());if(row.some(x=>x))rows.push(row);return rows}
 function headerKey(s){return normal(String(s??'')).replace(/\s+/g,'')}
-function detectMasterColumns(rows){const nameAliases=['NAME','FULLNAME','RECIPIENTNAME','DISTRIBUTORNAME','MFDNAME','INVESTORNAME','CLIENTNAME','CONTACTNAME','PARTNERNAME','ARNNAME','ARNHOLDERNAME','EMPLOYEENAME','ORGANISATIONNAME','ORGANIZATIONNAME','DISTRIBUTORINVESTORNAME'];const emailAliases=['EMAIL','EMAILID','EMAILADDRESS','EMAILID1','PRIMARYEMAIL','OFFICIALEMAIL','MAILID','EMAIL1','E_MAILID'];for(let ri=0;ri<Math.min(rows.length,25);ri++){const hs=(rows[ri]||[]).map(headerKey);const nameIdx=hs.findIndex(h=>nameAliases.includes(h));const emailIdx=hs.findIndex(h=>emailAliases.includes(h)||(/EMAIL/.test(h)&&/(ID|ADDRESS)/.test(h)));if(nameIdx>=0&&emailIdx>=0)return {headerRow:ri,nameIdx,emailIdx}}return null}
-function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s||'').trim())}
-function addMasterRow(map,name,email){const cleanName=String(name??'').trim().replace(/\s+/g,' ');if(!cleanName)return;const key=exactNameKey(cleanName);if(!key)return;let entry=map.get(key);if(!entry){entry={name:cleanName,emails:new Set(),rows:0,blankEmailRows:0};map.set(key,entry)}entry.rows++;const cleanEmail=String(email??'').trim();if(validEmail(cleanEmail))entry.emails.add(cleanEmail);else entry.blankEmailRows++}
-function buildMasterMap(rows,label){if(!rows||rows.length<2)throw new Error('The master file must contain a header row and recipient data.');const cols=detectMasterColumns(rows);if(!cols)throw new Error('Could not find Name and Email ID columns. Add a clear header row (for example: Name | Email ID), or rename the columns and upload again.');const map=new Map();for(const row of rows.slice(cols.headerRow+1))addMasterRow(map,row[cols.nameIdx],row[cols.emailIdx]);if(!map.size)throw new Error('No recipient names were found beneath the Name column.');return {map,columns:cols,label}}
-async function parseMasterFile(file){const isCsv=/\.csv$/i.test(file.name||'');if(isCsv)return buildMasterMap(parseDelimitedRows(await file.text()),file.name);if(!window.XLSX)throw new Error('Excel reader could not load. Refresh the page while connected to the internet, or upload a CSV export of the master workbook.');const workbook=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});const combined=new Map(),usedSheets=[];for(const sheetName of workbook.SheetNames){const rows=window.XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,raw:false,defval:''});const cols=detectMasterColumns(rows);if(!cols)continue;usedSheets.push(sheetName);for(const row of rows.slice(cols.headerRow+1))addMasterRow(combined,row[cols.nameIdx],row[cols.emailIdx])}if(!usedSheets.length)throw new Error('No worksheet contains both Name and Email ID headers. Check the workbook and try again.');if(!combined.size)throw new Error('No recipient names were found beneath the Name column.');return {map:combined,sheetName:usedSheets.join(', ')}}
-function matchContacts(){for(const r of recipients){r.email='';r.emailStatus='not_found';const entry=contactMap.get(exactNameKey(r.name));if(!entry)continue;if(entry.emails.size===1){r.email=[...entry.emails][0];r.emailStatus='matched'}else if(entry.emails.size>1){r.emailStatus='ambiguous'}else{r.emailStatus='email_missing'}}}
-function emailStatusLabel(r){if(r.emailStatus==='matched')return 'Exact name match';if(r.emailStatus==='ambiguous')return 'Ambiguous: multiple email IDs';if(r.emailStatus==='email_missing')return 'Exact name found · email blank';return 'No exact name match'}
+function detectMasterColumns(rows){
+  const nameAliases=['NAME','FULLNAME','RECIPIENTNAME','DISTRIBUTORNAME','MFDNAME','INVESTORNAME','CLIENTNAME','CONTACTNAME','PARTNERNAME','ARNNAME','ARNHOLDERNAME','EMPLOYEENAME','ORGANISATIONNAME','ORGANIZATIONNAME','DISTRIBUTORINVESTORNAME'];
+  const emailAliases=['EMAIL','EMAILID','EMAILADDRESS','EMAILID1','PRIMARYEMAIL','OFFICIALEMAIL','MAILID','EMAIL1','E_MAILID'];
+  const idAliases=['ARN','ARNNO','ARNNUMBER','ARNCODE','ARNID','ARNREGNO','ARNREGISTRATIONNO','ARNREGISTRATIONNUMBER','AMFIARN','INA','INANO','INANUMBER','INACODE','INAID','INAREGNO','INAREGISTRATIONNO','INAREGISTRATIONNUMBER','REGNO','REGISTRATIONNO','REGISTRATIONNUMBER','REGISTRATIONID','LICENSEID','LICENCEID'];
+  for(let ri=0;ri<Math.min(rows.length,25);ri++){
+    const hs=(rows[ri]||[]).map(headerKey);
+    const nameIdx=hs.findIndex(h=>nameAliases.includes(h));
+    const emailIdx=hs.findIndex(h=>emailAliases.includes(h)||(/EMAIL/.test(h)&&/(ID|ADDRESS)/.test(h)));
+    const idCols=[];
+    hs.forEach((h,index)=>{
+      if(nameAliases.includes(h))return;
+      let kind='';
+      if(/^ARN/.test(h)||h.includes('AMFIARN'))kind='ARN';
+      else if(/^INA/.test(h))kind='INA';
+      else if(idAliases.includes(h)||(/REGISTRATION|LICENSE|LICENCE/.test(h)&&/(NO|NUMBER|ID|CODE)/.test(h)))kind='ID';
+      if(kind)idCols.push({index,kind});
+    });
+    if(emailIdx>=0&&(nameIdx>=0||idCols.length))return {headerRow:ri,nameIdx,emailIdx,idCols};
+  }
+  return null;
+}
+function validEmail(s){return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(s||'').trim())}
+function normalizeIdentifier(value,kind=''){
+  let raw=String(value??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!raw)return '';
+  let prefix='';
+  if(raw.startsWith('ARN')){prefix='ARN';raw=raw.slice(3);}
+  else if(raw.startsWith('INA')){prefix='INA';raw=raw.slice(3);}
+  else if(kind==='ARN'||kind==='INA')prefix=kind;
+  else prefix='ID';
+  if(/^\\d+$/.test(raw))raw=raw.replace(/^0+(?=\\d)/,'');
+  return prefix+raw;
+}
+function identifierLookupKeys(value){
+  const exact=normalizeIdentifier(value);
+  if(!exact)return [];
+  const keys=[exact];
+  const digits=exact.replace(/^(ARN|INA|ID)/,'');
+  if((exact.startsWith('ARN')||exact.startsWith('INA'))&&/^\\d+$/.test(digits))keys.push('ID'+digits);
+  return [...new Set(keys)];
+}
+function addContactEntry(map,key,name,email){
+  if(!key)return;
+  let entry=map.get(key);
+  if(!entry){entry={name:name||key,emails:new Set(),rows:0,blankEmailRows:0};map.set(key,entry);}
+  entry.rows++;
+  const cleanEmail=String(email??'').trim();
+  if(validEmail(cleanEmail))entry.emails.add(cleanEmail);
+  else entry.blankEmailRows++;
+}
+function addMasterRow(nameMap,idMap,row,cols){
+  const cleanName=cols.nameIdx>=0?String(row[cols.nameIdx]??'').trim().replace(/\\s+/g,' '):'';
+  const email=String(row[cols.emailIdx]??'').trim();
+  if(cleanName)addContactEntry(nameMap,exactNameKey(cleanName),cleanName,email);
+  for(const col of cols.idCols){
+    const rawId=row[col.index];
+    const key=normalizeIdentifier(rawId,col.kind);
+    if(!key)continue;
+    addContactEntry(idMap,key,cleanName||key,email);
+    // When an ARN/INA value is stored in a generic Registration Number column,
+    // its explicit prefix is retained. Numeric-only generic IDs get ID prefix.
+    const explicit=String(rawId??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(col.kind==='ID'&&!/^(ARN|INA)/.test(explicit)){
+      // The PDF will try this generic key only after its type-specific ID.
+    }
+  }
+}
+function buildMasterMap(rows,label){
+  if(!rows||rows.length<2)throw new Error('The master file must contain a header row and recipient data.');
+  const cols=detectMasterColumns(rows);
+  if(!cols)throw new Error('Could not find an Email ID column together with a Name, ARN or INA registration column. Use headers such as Name, Email ID, ARN No. or INA Registration Number.');
+  const map=new Map(),idMap=new Map();
+  for(const row of rows.slice(cols.headerRow+1))addMasterRow(map,idMap,row,cols);
+  if(!map.size&&!idMap.size)throw new Error('No recipient names or ARN / INA registration numbers were found beneath the detected headers.');
+  return {map,idMap,columns:cols,label};
+}
+async function parseMasterFile(file){
+  const isCsv=/\\.csv$/i.test(file.name||'');
+  if(isCsv)return buildMasterMap(parseDelimitedRows(await file.text()),file.name);
+  if(!window.XLSX)throw new Error('Excel reader could not load. Refresh the page while connected to the internet, or upload a CSV export of the master workbook.');
+  const workbook=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
+  const combined=new Map(),combinedIds=new Map(),usedSheets=[];
+  for(const sheetName of workbook.SheetNames){
+    const rows=window.XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,raw:false,defval:''});
+    const cols=detectMasterColumns(rows);
+    if(!cols)continue;
+    usedSheets.push(sheetName);
+    for(const row of rows.slice(cols.headerRow+1))addMasterRow(combined,combinedIds,row,cols);
+  }
+  if(!usedSheets.length)throw new Error('No worksheet contains an Email ID column plus a Name or ARN / INA registration-number column.');
+  if(!combined.size&&!combinedIds.size)throw new Error('No recipient names or ARN / INA registration numbers were found.');
+  return {map:combined,idMap:combinedIds,sheetName:usedSheets.join(', ')};
+}
+function matchContacts(){
+  for(const r of recipients){
+    r.email='';r.emailStatus='not_found';r.matchMethod='';
+    const candidateEmails=new Set();
+    let idKeyFound=false;
+    for(const id of (r.identifiers||[])){
+      for(const key of identifierLookupKeys(id)){
+        const entry=contactIdMap.get(key);
+        if(!entry)continue;
+        idKeyFound=true;
+        entry.emails.forEach(email=>candidateEmails.add(email));
+      }
+    }
+    if(candidateEmails.size===1){
+      r.email=[...candidateEmails][0];r.emailStatus='matched';r.matchMethod='ARN / INA';continue;
+    }
+    if(candidateEmails.size>1){
+      r.emailStatus='ambiguous';r.matchMethod='ARN / INA';continue;
+    }
+    const byName=contactMap.get(exactNameKey(r.name));
+    if(byName&&byName.emails.size===1){
+      r.email=[...byName.emails][0];r.emailStatus='matched';r.matchMethod='Name';
+    }else if(byName&&byName.emails.size>1){
+      r.emailStatus='ambiguous';r.matchMethod='Name';
+    }else if(byName||idKeyFound){
+      r.emailStatus='email_missing';r.matchMethod=byName?'Name':'ARN / INA';
+    }
+  }
+}
+function emailStatusLabel(r){if(r.emailStatus==='matched')return r.matchMethod==='ARN / INA'?'Exact ARN / INA match':'Exact name match';if(r.emailStatus==='ambiguous')return 'Ambiguous: multiple email IDs';if(r.emailStatus==='email_missing')return 'Exact record found · email blank';return 'No exact ARN / INA or name match'}
 function csvCell(v){const value=String(v??'');return '"'+value.replace(/"/g,'""')+'"'}
-function downloadEmailMatchReport(){if(!recipients.length){notify('Analyse an awards PDF first.');return}const rows=[['Recipient Name','ARN / INA Registration ID','Email ID','Match Status','Recipient Segment','Award Categories','Ranks / City Bands / Experience']];for(const r of recipients)rows.push([r.name,(r.identifiers||[]).join('; '),r.email||'',emailStatusLabel(r),r.segments.join('; '),[...new Set(r.awards.map(a=>a.category))].join('; '),r.awards.map(a=>[a.rank,a.zone].filter(Boolean).join(' · ')).filter(Boolean).join('; ')]);const csv='\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='choice-leadership-email-match-report.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('Email match report downloaded.')}
+function downloadEmailMatchReport(){if(!recipients.length){notify('Analyse an awards PDF first.');return}const rows=[['Recipient Name','ARN / INA Registration ID','Email ID','Match Status','Email Match Basis','Recipient Segment','Award Categories','Ranks / City Bands / Experience']];for(const r of recipients)rows.push([r.name,(r.identifiers||[]).join('; '),r.email||'',emailStatusLabel(r),r.matchMethod||'',r.segments.join('; '),[...new Set(r.awards.map(a=>a.category))].join('; '),r.awards.map(a=>[a.rank,a.zone].filter(Boolean).join(' · ')).filter(Boolean).join('; ')]);const csv='\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='choice-leadership-email-match-report.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('Email match report downloaded.')}
 
 function rankLabel(a){return a.rank?a.rank+' · ':''}
 function awardLine(a){return `${rankLabel(a)}${a.category}${a.zone?' ('+a.zone+')':''}`}
@@ -446,14 +562,13 @@ function getOutlookTargetUrl(bodyValue){
   const d=currentDraft();
   let to='';
   if(!genericMode&&selectedKey){const r=recipients.find(x=>x.key===selectedKey);to=r?.email||'';}
-  const targetURL=new URL('https://outlook.office.com/mail/deeplink/compose/');
+  const targetURL=new URL('https://outlook.office.com/mail/deeplink/compose');
   if(to)targetURL.searchParams.set('to',to);
   targetURL.searchParams.set('subject',d.subject);
   targetURL.searchParams.set('body',bodyValue);
-  targetURL.search=targetURL.search.replaceAll('+','%20').replaceAll('.','%2E');
-  const redirectURL=new URL('https://outlook.office.com/owa/?state=1');
-  redirectURL.searchParams.set('redirectTo',btoa(targetURL.toString()).replaceAll('=',''));
-  return redirectURL.toString();
+  // Open the compose deeplink directly in the already signed-in Outlook Web
+  // session; do not route to the OWA inbox or sign-in landing page first.
+  return targetURL.toString().replaceAll('+','%20').replaceAll('.','%2E');
 }
 function openOutlook(){
   const d=currentDraft();
@@ -467,14 +582,14 @@ function openOutlook(){
   if(!outlookTab){notify('Please allow pop-ups for this website, then click Open formatted Outlook draft again.');return;}
   const to=(!genericMode&&selectedKey)?(recipients.find(x=>x.key===selectedKey)?.email||''):'';
   notify(addinReady
-    ?(to?'Opening Outlook with the matched recipient and subject. The Choice add-in will insert the formatted HTML.':'Opening Outlook with the subject and formatted message. Enter the recipient in To.')
-    :(to?'Opening Outlook with the recipient, subject and complete message. Text layout is prefilled; enable the IT add-in for HTML formatting.':'Opening Outlook with the subject and complete message. Enter the recipient in To. The IT add-in enables HTML formatting.'));
+    ?(to?'Opening a new Outlook compose message with the matched recipient, subject and formatted HTML.':'Opening Outlook with the subject and formatted message. Enter the recipient in To.')
+    :(to?'Opening a new Outlook compose message with the matched recipient, subject and message.':'Opening a new Outlook compose message with the subject and message. Enter the recipient in To.'));
 }
 function prepareAfterParse(parsed){recipients=parsed.recipients;matchContacts();if(!recipients.length){throw new Error('No recipient records could be extracted. The PDF may be scanned or use a different layout. Try a text-based PDF or provide a structured CSV.')}$('welcome').style.display='none';$('results').style.display='block';updateStats();const notes=$('parseNotes');if(parsed.pageNotes.length){notes.textContent='Review needed: '+parsed.pageNotes.join(' ');notes.classList.add('show')}else{notes.textContent='';notes.classList.remove('show')}selectedKey=recipients[0].key;renderList();selectRecipient(selectedKey);setStep(2);if(parsed.pageNotes.length)notify(`Imported with ${parsed.pageNotes.length} page review note(s). Check the extraction notes.`);else notify(`Ready: ${recipients.length} unique recipients consolidated.`)}
 
 $('pdfDrop').addEventListener('click',()=>$('pdfInput').click());$('pdfDrop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('pdfInput').click()}});$('pdfDrop').addEventListener('dragover',e=>{e.preventDefault();$('pdfDrop').classList.add('drag')});$('pdfDrop').addEventListener('dragleave',()=>$('pdfDrop').classList.remove('drag'));$('pdfDrop').addEventListener('drop',e=>{e.preventDefault();$('pdfDrop').classList.remove('drag');const f=e.dataTransfer.files[0];if(f&&f.type==='application/pdf')setPdf(f);else notify('Please upload a PDF file.')});
 function setPdf(f){pdfFile=f;$('pdfName').textContent=f.name;$('pdfSize').textContent=bytes(f.size);$('pdfMeta').classList.add('show');$('analyzeBtn').disabled=false} $('pdfInput').addEventListener('change',e=>{if(e.target.files[0])setPdf(e.target.files[0])});$('removePdf').addEventListener('click',()=>{pdfFile=null;$('pdfInput').value='';$('pdfMeta').classList.remove('show');$('analyzeBtn').disabled=true});
-$('contactsBtn').addEventListener('click',()=>$('contactsInput').click());$('contactsInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const result=await parseMasterFile(f);contactMap=result.map;contactsFile=f;$('contactsName').textContent=f.name;$('contactsCount').textContent=`${contactMap.size} exact-name records${result.sheetName?' · sheet: '+result.sheetName:''}`;$('contactsMeta').classList.add('show');if(recipients.length){matchContacts();updateStats();renderList();if(selectedKey)selectRecipient(selectedKey)}const matches=recipients.filter(r=>r.emailStatus==='matched').length;if(recipients.length)notify(`${contactMap.size} master names loaded. ${matches} exact email match(es) found.`);else notify(`${contactMap.size} exact-name records loaded. Upload and analyse the awards PDF to match email IDs.`)}catch(err){notify(err.message||'Unable to read the master file.')}finally{e.target.value=''}});$('removeContacts').addEventListener('click',()=>{contactMap=new Map();contactsFile=null;$('contactsInput').value='';$('contactsMeta').classList.remove('show');if(recipients.length){matchContacts();updateStats();renderList();if(selectedKey)selectRecipient(selectedKey)}});$('downloadEmailReport').addEventListener('click',downloadEmailMatchReport);
+$('contactsBtn').addEventListener('click',()=>$('contactsInput').click());$('contactsInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const result=await parseMasterFile(f);contactMap=result.map;contactIdMap=result.idMap||new Map();contactsFile=f;$('contactsName').textContent=f.name;$('contactsCount').textContent=`${contactMap.size} exact-name records · ${contactIdMap.size} ARN / INA records${result.sheetName?' · sheet: '+result.sheetName:''}`;$('contactsMeta').classList.add('show');if(recipients.length){matchContacts();updateStats();renderList();if(selectedKey)selectRecipient(selectedKey)}const matches=recipients.filter(r=>r.emailStatus==='matched').length;if(recipients.length)notify(`${contactMap.size} names and ${contactIdMap.size} ARN / INA IDs loaded. ${matches} exact email match(es) found.`);else notify(`${contactMap.size} name and ${contactIdMap.size} ARN / INA records loaded. Upload and analyse the awards PDF to match email IDs.`)}catch(err){notify(err.message||'Unable to read the master file.')}finally{e.target.value=''}});$('removeContacts').addEventListener('click',()=>{contactMap=new Map();contactIdMap=new Map();contactsFile=null;$('contactsInput').value='';$('contactsMeta').classList.remove('show');if(recipients.length){matchContacts();updateStats();renderList();if(selectedKey)selectRecipient(selectedKey)}});$('downloadEmailReport').addEventListener('click',downloadEmailMatchReport);
 $('analyzeBtn').addEventListener('click',async()=>{if(!pdfFile)return;$('loading').classList.add('show');$('analyzeBtn').disabled=true;$('loadingText').textContent='Reading PDF pages…';try{const pages=await getPdfLines(pdfFile);extractedPages=pages;$('loadingText').textContent='Recognising categories and award recipients…';await new Promise(r=>setTimeout(r,50));const parsed=parsePages(pages);prepareAfterParse(parsed)}catch(err){console.error(err);notify(err.message||'Unable to analyse this PDF.');}finally{$('loading').classList.remove('show');$('analyzeBtn').disabled=!pdfFile}});
 $('searchRecipients').addEventListener('input',renderList);document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderList()}));$('copySubject').addEventListener('click',()=>copyText(currentDraft().subject));$('copyBody').addEventListener('click',()=>copyText(currentDraft().body));$('copyFormatted').addEventListener('click',()=>copyFormattedEmail(false));$('copyFull').addEventListener('click',()=>{const r=recipients.find(x=>x.key===selectedKey);copyText((r?.email?'To: '+r.email+'\n':'')+'Subject: '+currentDraft().subject+'\n\n'+currentDraft().body)});$('openOutlook').addEventListener('click',openOutlook);
 const addinInstalledToggle=$('outlookAddinInstalled');
