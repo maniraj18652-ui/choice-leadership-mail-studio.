@@ -111,10 +111,20 @@ const $ = id => document.getElementById(id);
 const categories = [
   {key:'new_investor',name:'New Investor Addition',aliases:['NEW INVESTOR ADDITION'],copy:'Your efforts in bringing new investors into the mutual fund ecosystem deserve special appreciation.'},
   {key:'women_clients',name:'Addition of New Women Clients',aliases:['ADDITION OF NEW WOMEN CLIENTS'],copy:'Your contribution towards encouraging greater participation by women investors is truly commendable.'},
+  {key:'new_women_investor',name:'New Women Investor Addition',aliases:['NEW WOMEN INVESTOR ADDITION'],copy:'Your contribution towards bringing more women investors into mutual funds is truly commendable.'},
   {key:'equity_hybrid',name:'Net Sales – Equity and Hybrid',aliases:['NET SALES – EQUITY AND HYBRID','NET SALES - EQUITY AND HYBRID','NET SALES EQUITY AND HYBRID'],copy:'Your contribution to net sales across the equity and hybrid categories reflects your commitment and distribution excellence.'},
+  {key:'income_debt_arbitrage',name:'Net Sales – Income, Debt and Arbitrage',aliases:['NET SALES – INCOME, DEBT AND ARBITRAGE','NET SALES - INCOME, DEBT AND ARBITRAGE','NET SALES INCOME DEBT AND ARBITRAGE'],copy:'Your achievement in the income, debt and arbitrage categories reflects your sustained contribution to the mutual fund distribution ecosystem.'},
+  {key:'women_net_sales',name:'Net Sales',aliases:['NET SALES'],copy:'Your contribution to net sales reflects your commitment to strengthening investor participation and the mutual fund distribution ecosystem.'},
   {key:'long_term_debt',name:'Net Sales – Long Term Debt',aliases:['NET SALES – LONG TERM DEBT','NET SALES - LONG TERM DEBT','NET SALES LONG TERM DEBT'],copy:'Your achievement in the long-term debt category deserves recognition for your contribution to the distribution ecosystem.'},
   {key:'net_sip',name:'Growth in SIPs – Net SIP Book',aliases:['GROWTH IN SIPS – NET SIP BOOK','GROWTH IN SIPS - NET SIP BOOK','NET SIP BOOK'],copy:'Your efforts in strengthening the net SIP book highlight the importance of sustained investor participation.'},
   {key:'fresh_sips',name:'Growth in SIPs – Fresh Number of Sips',aliases:['GROWTH IN SIPS – FRESH NUMBER OF SIPS','GROWTH IN SIPS - FRESH NUMBER OF SIPS','FRESH NUMBER OF SIPS'],copy:'Your contribution towards generating fresh SIP registrations reflects your efforts in taking systematic investing to more investors.'},
+  {key:'sip_registered_count',name:'Growth in SIPs – SIP Registered Count',aliases:['GROWTH IN SIPS – SIP REGISTERED COUNT','GROWTH IN SIPS - SIP REGISTERED COUNT'],copy:'Your efforts in growing the number of registered SIPs reflect your commitment to encouraging disciplined, long-term investor participation.'},
+  {key:'sip_contribution',name:'Growth in SIPs – SIP Contribution',aliases:['GROWTH IN SIPS – SIP CONTRIBUTION','GROWTH IN SIPS - SIP CONTRIBUTION'],copy:'Your contribution to SIP growth demonstrates the value of consistent investor engagement and systematic investing.'},
+  {key:'new_sip',name:'New SIP',aliases:['NEW SIP'],copy:'Your achievement in bringing new SIPs into the mutual fund ecosystem deserves special recognition.'},
+  {key:'incremental_aum_equity_hybrid',name:'Incremental AUM – Equity and Hybrid',aliases:['INCREMENTAL AUM – EQUITY AND HYBRID','INCREMENTAL AUM - EQUITY AND HYBRID'],copy:'Your contribution to incremental assets under management in equity and hybrid schemes reflects sustained partner engagement.'},
+  {key:'incremental_aum_income_debt_arbitrage',name:'Incremental AUM – Income, Debt and Arbitrage',aliases:['INCREMENTAL AUM – INCOME, DEBT AND ARBITRAGE','INCREMENTAL AUM - INCOME, DEBT AND ARBITRAGE'],copy:'Your contribution to incremental assets under management in income, debt and arbitrage schemes deserves appreciation.'},
+  {key:'ina_incremental_aum_equity_hybrid',name:'Incremental AUM of Equity and Hybrid',aliases:['INCREMENTAL AUM OF EQUITY AND HYBRID'],copy:'Your achievement in incremental AUM across equity and hybrid schemes reflects your contribution to the investment advisory ecosystem.'},
+  {key:'ina_incremental_aum_income_debt_arbitrage',name:'Incremental AUM of Income, Debt and Arbitrage',aliases:['INCREMENTAL AUM OF INCOME, DEBT AND ARBITRAGE'],copy:'Your achievement in incremental AUM across income, debt and arbitrage schemes reflects your contribution to the investment advisory ecosystem.'},
   {key:'new_intermediary',name:'Most Enterprising New Intermediary',aliases:['MOST ENTERPRISING NEW INTERMEDIARY'],copy:'Your entrepreneurial spirit, initiative and enthusiasm make this recognition especially meaningful.'}
 ];
 let pdfFile=null, contactsFile=null, contactMap=new Map(), recipients=[], selectedKey=null, activeFilter='all', genericMode=false, extractedPages=[];
@@ -130,11 +140,176 @@ function getSegment(lines){const t=normal(lines.slice(0,12).join(' '));if(t.incl
 function cleanPerson(s){return (s||'').replace(/\b(?:WINNER|1ST RUNNER UP|2ND RUNNER UP|ZONE\s*\d+)\b/gi,' ').replace(/\b(?:1|2|3|4|5|6)\b/g,' ').replace(/[|•·]+/g,' ').replace(/\s+/g,' ').replace(/^[^A-Z0-9]+|[^A-Z0-9.&')-]+$/gi,'').trim()}
 function isNoise(s){const n=normal(s);return !n||['WINNER','1ST RUNNER UP','2ND RUNNER UP','ZONE 1','ZONE 2','ZONE 3','ZONE 4','ZONE 5','ZONE 6','PARTNERS IN EXCELLENCE AWARDS','WOMEN MUTUAL FUND DISTRIBUTORS','INDIVIDUAL MUTUAL FUND DISTRIBUTORS','BANKS','NATIONAL DISTRIBUTOR','REGIONAL DISTRIBUTOR'].includes(n)}
 async function getPdfLines(file){const buffer=new Uint8Array(await file.arrayBuffer());const doc=await pdfjsLib.getDocument({data:buffer}).promise;const pages=[];for(let p=1;p<=doc.numPages;p++){const page=await doc.getPage(p);const content=await page.getTextContent();const rows=[];for(const it of content.items){if(!it.str||!it.str.trim())continue;const x=it.transform?.[4]??0;const y=it.transform?.[5]??0;let row=rows.find(r=>Math.abs(r.y-y)<2.1);if(!row){row={y,items:[]};rows.push(row)}row.items.push({x,str:it.str})}rows.sort((a,b)=>b.y-a.y);const lines=rows.map(r=>r.items.sort((a,b)=>a.x-b.x).map(x=>x.str).join(' ').replace(/\s+/g,' ').trim()).filter(Boolean);pages.push({page:p,lines,text:lines.join('\n')})}return pages}
-function makeAward(name,segment,category,rank='',zone='',page=0){return {name:name.trim(),segment,category:category.name,categoryKey:category.key,rank,zone,page}}
-function addRecipient(map,award){const key=normName(award.name);if(!key||key.length<2)return;let r=map.get(key);if(!r){r={key,name:award.name.trim(),segments:[],awards:[],email:''};map.set(key,r)}if(!r.segments.includes(award.segment))r.segments.push(award.segment);if(!r.awards.some(a=>a.categoryKey===award.categoryKey&&a.rank===award.rank&&a.zone===award.zone))r.awards.push(award)}
-function parseRankedPage(page,segment,category,map){const all=page.lines.join(' ').replace(/\s+/g,' ');const zones=[...all.matchAll(/\bZONE\s*([1-6])\b/gi)];for(let zi=0;zi<zones.length;zi++){const zone=zones[zi][1];const start=zones[zi].index+zones[zi][0].length;const end=zi+1<zones.length?zones[zi+1].index:all.length;const block=all.slice(start,end);const marker=/(WINNER|1ST\s+RUNNER\s+UP|2ND\s+RUNNER\s+UP)\b/gi;const found=[...block.matchAll(marker)];for(let i=0;i<found.length;i++){const rankText=normal(found[i][1]);const nameStart=found[i].index+found[i][0].length;const nameEnd=i+1<found.length?found[i+1].index:block.length;const raw=block.slice(nameStart,nameEnd);let name=cleanPerson(raw);name=name.replace(/\s+(?:ZONE\s*\d+).*$/i,'').trim();if(name&&!isNoise(name)){const rank=rankText==='WINNER'?'Winner':rankText==='1ST RUNNER UP'?'1st Runner-up':'2nd Runner-up';addRecipient(map,makeAward(name,segment,category,rank,`Zone ${zone}`,page.page))}}}}
+function makeAward(name,segment,category,rank='',zone='',page=0,identifier=''){return {name:name.trim(),segment,category:category.name,categoryKey:category.key,rank,zone,page,identifier}}
+function addRecipient(map,award){const key=normName(award.name);if(!key||key.length<2)return;let r=map.get(key);if(!r){r={key,name:award.name.trim(),segments:[],awards:[],identifiers:[],email:''};map.set(key,r)}if(!r.segments.includes(award.segment))r.segments.push(award.segment);if(award.identifier&&!r.identifiers.includes(award.identifier))r.identifiers.push(award.identifier);if(!r.awards.some(a=>a.categoryKey===award.categoryKey&&a.rank===award.rank&&a.zone===award.zone))r.awards.push(award)}
+function parseRankedPage(page,segment,category,map){const all=page.lines.join(' ').replace(/\s+/g,' ');const zones=[...all.matchAll(/\bZONE\s*([1-6])\b/gi)];for(let zi=0;zi<zones.length;zi++){const zone=zones[zi][1];const start=zones[zi].index+zones[zi][0].length;const end=zi+1<zones.length?zones[zi+1].index:all.length;const block=all.slice(start,end);const marker=/(WINNER|1ST\s+RUNNER\s+UP|2ND\s+RUNNER\s+UP)\b/gi;const found=[...block.matchAll(marker)];for(let i=0;i<found.length;i++){const rankText=normal(found[i][1]);const nameStart=found[i].index+found[i][0].length;const nameEnd=i+1<found.length?found[i+1].index:block.length;const raw=block.slice(nameStart,nameEnd);let name=cleanPerson(raw);name=name.replace(/\s+(?:ZONE\s*\d+).*$/i,'').trim();if(name&&!isNoise(name)){const rank=rankText==='WINNER'?'Winner':rankText==='1ST RUNNER UP'?'1st Runner-up':'2nd Runner-up';addRecipient(map,makeAward(name,segment,category,rank,'Zone '+zone,page.page))}}}}
 function parseUnrankedPage(page,segment,map){const lines=page.lines;const hits=[];for(let i=0;i<lines.length;i++){const cat=detectCategory(lines[i]);if(cat)hits.push({i,cat})}for(let h=0;h<hits.length;h++){const from=hits[h].i+1,to=h+1<hits.length?hits[h+1].i:lines.length;let name='';for(let j=from;j<to;j++){const line=lines[j].trim();if(!line||isNoise(line)||detectCategory(line))continue;const candidate=cleanPerson(line);if(candidate&&candidate.length>1){name=candidate;break}}if(name)addRecipient(map,makeAward(name,segment,hits[h].cat,'','',page.page))}}
-function parsePages(pages){const map=new Map();let pageNotes=[];for(const page of pages){const segment=getSegment(page.lines);const catsInPage=page.lines.map(detectCategory).filter(Boolean);if(segment==='Individual Mutual Fund Distributors'){const category=catsInPage[0];if(!category){pageNotes.push(`Page ${page.page}: category heading not recognised.`);continue}parseRankedPage(page,segment,category,map)}else if(['Women Mutual Fund Distributors','Banks','National Distributor','Regional Distributor'].includes(segment)){const before=map.size;parseUnrankedPage(page,segment,map);if(map.size===before)pageNotes.push(`Page ${page.page}: no recipients were extracted from ${segment}.`)}else if(catsInPage.length){pageNotes.push(`Page ${page.page}: award heading found but recipient segment was not recognised.`)}}return {recipients:[...map.values()].sort((a,b)=>a.name.localeCompare(b.name)),pageNotes}}
+
+// Parser for the AMFI FY 2025-26 Partners in Excellence winners-list layout.
+function newWinnersSegment(lines){
+  const h=normal((lines||[]).slice(0,6).join(' '));
+  if(h.includes('REGISTERED INVESTMENT ADVISERS'))return 'Registered Investment Advisers (INA Only)';
+  if(h.includes('LONG TERM AWARDEES'))return 'Long Term Awardees';
+  if(h.includes('NON INDIVIDUAL DISTRIBUTORS'))return 'Non-Individual Distributors';
+  if(h.includes('WOMEN MUTUAL FUND DISTRIBUTORS'))return 'Women Mutual Fund Distributors';
+  if(h.includes('INDIVIDUAL MUTUAL FUND DISTRIBUTORS'))return 'Individual Mutual Fund Distributors';
+  return '';
+}
+function newWinnersCategory(lines,segment){
+  const h=normal((lines||[]).slice(0,5).join(' '));
+  let key='';
+  if(h.includes('NEW WOMEN INVESTOR ADDITION'))key='new_women_investor';
+  else if(h.includes('NEW INVESTOR ADDITION'))key='new_investor';
+  else if(h.includes('GROWTH IN SIPS')&&h.includes('SIP REGISTERED COUNT'))key='sip_registered_count';
+  else if(h.includes('GROWTH IN SIPS')&&h.includes('SIP CONTRIBUTION'))key='sip_contribution';
+  else if(h.includes('NET SALES')&&h.includes('EQUITY AND HYBRID'))key='equity_hybrid';
+  else if(h.includes('NET SALES')&&h.includes('INCOME DEBT AND ARBITRAGE'))key='income_debt_arbitrage';
+  else if(h.includes('NET SALES')&&segment==='Women Mutual Fund Distributors')key='women_net_sales';
+  return categories.find(c=>c.key===key)||null;
+}
+function newWinnersGroup(line){
+  const n=normal(line);
+  const groups={
+    'TOP 10 CITIES':'Top 10 Cities',
+    'NEXT 20 CITIES':'Next 20 Cities',
+    'NEXT 30 CITIES':'Next 30 Cities',
+    'BEYOND 60 CITIES':'Beyond 60 Cities',
+    'NEXT 10 CITIES':'Next 10 Cities',
+    'BEYOND 20 CITIES':'Beyond 20 Cities',
+    'BANK':'Bank',
+    'NATIONAL DISTRIBUTOR FINTECH':'National Distributor / Fintech',
+    'OTHER NON INDIVIDUAL':'Other Non-Individual'
+  };
+  return groups[n]||'';
+}
+function newWinnersRank(line){
+  return String(line||'').match(/^\s*(WINNER|1ST\s+RUNNER\s+UP|2ND\s+RUNNER\s+UP)\b\s*(?:[—–-]\s*)?(.*)$/i);
+}
+function newWinnersId(line){
+  const m=String(line||'').match(/\b(ARN\s*-\s*\d+|INA\s*\d+)\b/i);
+  return m?m[1].replace(/\s+/g,''):'';
+}
+function isNewWinnersCategoryHeading(line){
+  const n=normal(line);
+  return [
+    'NEW INVESTOR ADDITION','NEW WOMEN INVESTOR ADDITION',
+    'GROWTH IN SIPS SIP REGISTERED COUNT','GROWTH IN SIPS SIP CONTRIBUTION',
+    'NET SALES EQUITY AND HYBRID','NET SALES INCOME DEBT AND ARBITRAGE',
+    'NET SALES','NEW SIP','INCREMENTAL AUM EQUITY AND HYBRID',
+    'INCREMENTAL AUM INCOME DEBT AND ARBITRAGE',
+    'INCREMENTAL AUM OF EQUITY AND HYBRID',
+    'INCREMENTAL AUM OF INCOME DEBT AND ARBITRAGE'
+  ].includes(n);
+}
+function collectNewWinnerNameAndId(lines,index,initial){
+  const nameParts=[];
+  let identifier='';
+  let end=index;
+  function addLine(value){
+    const line=String(value||'').trim();
+    if(!line)return false;
+    const m=line.match(/\b(?:ARN\s*-\s*\d+|INA\s*\d+)\b/i);
+    if(m){
+      const prefix=line.slice(0,m.index).trim();
+      if(prefix)nameParts.push(prefix);
+      identifier=m[0].replace(/\s+/g,'');
+      return true;
+    }
+    nameParts.push(line);
+    return false;
+  }
+  const complete=addLine(initial);
+  if(!complete){
+    for(let j=index+1;j<lines.length;j++){
+      const line=String(lines[j]||'').trim();
+      if(!line)continue;
+      if(newWinnersRank(line)||newWinnersGroup(line)||isNewWinnersCategoryHeading(line))break;
+      if(/^(LESS THAN 3 YRS IN THE INDUSTRY|3\s*[–-]\s*10 YEARS IN THE INDUSTRY|MORE THAN 10 YEARS IN THE INDUSTRY)$/i.test(line))break;
+      end=j;
+      if(addLine(line))break;
+    }
+  }
+  return {name:nameParts.join(' ').replace(/\s+/g,' ').replace(/^[—–-]+|[—–-]+$/g,'').trim(),identifier,end};
+}
+function addNewWinnerEntry(map,page,segment,category,rank,group,lines,index,initial,pageNotes){
+  const found=collectNewWinnerNameAndId(lines,index,initial);
+  if(!found.name||!found.identifier){
+    pageNotes.push('Page '+page.page+': could not fully read a winner name or registration ID near line '+(index+1)+'.');
+    return found.end;
+  }
+  addRecipient(map,makeAward(found.name,segment,category,rank,group,page.page,found.identifier));
+  return found.end;
+}
+function parseNewRankedWinnersPage(page,segment,category,map,pageNotes){
+  let group='';
+  for(let i=0;i<page.lines.length;i++){
+    const nextGroup=newWinnersGroup(page.lines[i]);
+    if(nextGroup){group=nextGroup;continue;}
+    const m=newWinnersRank(page.lines[i]);
+    if(!m)continue;
+    const rankKey=normal(m[1]);
+    const rank=rankKey==='WINNER'?'Winner':rankKey==='1ST RUNNER UP'?'1st Runner-up':'2nd Runner-up';
+    i=addNewWinnerEntry(map,page,segment,category,rank,group,page.lines,i,m[2],pageNotes);
+  }
+}
+function parseNewLongTermWinnersPage(page,segment,map,pageNotes){
+  let category=null;
+  for(let i=0;i<page.lines.length;i++){
+    const n=normal(page.lines[i]);
+    if(n==='NEW SIP')category=categories.find(c=>c.key==='new_sip');
+    else if(n==='INCREMENTAL AUM EQUITY AND HYBRID')category=categories.find(c=>c.key==='incremental_aum_equity_hybrid');
+    else if(n==='INCREMENTAL AUM INCOME DEBT AND ARBITRAGE')category=categories.find(c=>c.key==='incremental_aum_income_debt_arbitrage');
+    const experience=String(page.lines[i]).match(/^(Less than 3 yrs in the industry|3\s*[–-]\s*10 Years in the industry|More than 10 years in the industry)\s*(.*)$/i);
+    if(experience&&category){
+      i=addNewWinnerEntry(map,page,segment,category,'Winner',experience[1],page.lines,i,experience[2],pageNotes);
+    }
+  }
+}
+function parseNewInaWinnersPage(page,segment,map,pageNotes){
+  let category=null;
+  for(let i=0;i<page.lines.length;i++){
+    const n=normal(page.lines[i]);
+    if(n.includes('INCREMENTAL AUM OF EQUITY AND HYBRID'))category=categories.find(c=>c.key==='ina_incremental_aum_equity_hybrid');
+    else if(n.includes('INCREMENTAL AUM OF INCOME DEBT AND ARBITRAGE'))category=categories.find(c=>c.key==='ina_incremental_aum_income_debt_arbitrage');
+    const m=newWinnersRank(page.lines[i]);
+    if(m&&category){
+      const rankKey=normal(m[1]);
+      const rank=rankKey==='WINNER'?'Winner':rankKey==='1ST RUNNER UP'?'1st Runner-up':'2nd Runner-up';
+      i=addNewWinnerEntry(map,page,segment,category,rank,'',page.lines,i,m[2],pageNotes);
+    }
+  }
+}
+function parsePages(pages){
+  const map=new Map();
+  const pageNotes=[];
+  for(const page of pages){
+    const newSegment=newWinnersSegment(page.lines);
+    if(newSegment){
+      const before=map.size;
+      if(newSegment==='Long Term Awardees')parseNewLongTermWinnersPage(page,newSegment,map,pageNotes);
+      else if(newSegment==='Registered Investment Advisers (INA Only)')parseNewInaWinnersPage(page,newSegment,map,pageNotes);
+      else{
+        const category=newWinnersCategory(page.lines,newSegment);
+        if(!category)pageNotes.push('Page '+page.page+': category heading not recognised for '+newSegment+'.');
+        else parseNewRankedWinnersPage(page,newSegment,category,map,pageNotes);
+      }
+      if(map.size===before)pageNotes.push('Page '+page.page+': no winners or runner-up records were extracted.');
+      continue;
+    }
+    const segment=getSegment(page.lines);
+    const catsInPage=page.lines.map(detectCategory).filter(Boolean);
+    if(segment==='Individual Mutual Fund Distributors'){
+      const category=catsInPage[0];
+      if(!category){pageNotes.push('Page '+page.page+': category heading not recognised.');continue}
+      parseRankedPage(page,segment,category,map);
+    }else if(['Women Mutual Fund Distributors','Banks','National Distributor','Regional Distributor'].includes(segment)){
+      const before=map.size;
+      parseUnrankedPage(page,segment,map);
+      if(map.size===before)pageNotes.push('Page '+page.page+': no recipients were extracted from '+segment+'.');
+    }else if(catsInPage.length)pageNotes.push('Page '+page.page+': award heading found but recipient segment was not recognised.');
+  }
+  return {recipients:[...map.values()].sort((a,b)=>a.name.localeCompare(b.name)),pageNotes};
+}
 function parseDelimitedRows(text){const rows=[];let row=[],v='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==="\""&&quoted&&n==="\""){v+='"';i++}else if(c==='"'){quoted=!quoted}else if(c===','&&!quoted){row.push(v.trim());v=''}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&n==='\n')i++;row.push(v.trim());if(row.some(x=>x))rows.push(row);row=[];v=''}else v+=c}row.push(v.trim());if(row.some(x=>x))rows.push(row);return rows}
 function headerKey(s){return normal(String(s??'')).replace(/\s+/g,'')}
 function detectMasterColumns(rows){const nameAliases=['NAME','FULLNAME','RECIPIENTNAME','DISTRIBUTORNAME','MFDNAME','INVESTORNAME','CLIENTNAME','CONTACTNAME','PARTNERNAME','ARNNAME','ARNHOLDERNAME','EMPLOYEENAME','ORGANISATIONNAME','ORGANIZATIONNAME','DISTRIBUTORINVESTORNAME'];const emailAliases=['EMAIL','EMAILID','EMAILADDRESS','EMAILID1','PRIMARYEMAIL','OFFICIALEMAIL','MAILID','EMAIL1','E_MAILID'];for(let ri=0;ri<Math.min(rows.length,25);ri++){const hs=(rows[ri]||[]).map(headerKey);const nameIdx=hs.findIndex(h=>nameAliases.includes(h));const emailIdx=hs.findIndex(h=>emailAliases.includes(h)||(/EMAIL/.test(h)&&/(ID|ADDRESS)/.test(h)));if(nameIdx>=0&&emailIdx>=0)return {headerRow:ri,nameIdx,emailIdx}}return null}
@@ -145,12 +320,12 @@ async function parseMasterFile(file){const isCsv=/\.csv$/i.test(file.name||'');i
 function matchContacts(){for(const r of recipients){r.email='';r.emailStatus='not_found';const entry=contactMap.get(exactNameKey(r.name));if(!entry)continue;if(entry.emails.size===1){r.email=[...entry.emails][0];r.emailStatus='matched'}else if(entry.emails.size>1){r.emailStatus='ambiguous'}else{r.emailStatus='email_missing'}}}
 function emailStatusLabel(r){if(r.emailStatus==='matched')return 'Exact name match';if(r.emailStatus==='ambiguous')return 'Ambiguous: multiple email IDs';if(r.emailStatus==='email_missing')return 'Exact name found · email blank';return 'No exact name match'}
 function csvCell(v){const value=String(v??'');return '"'+value.replace(/"/g,'""')+'"'}
-function downloadEmailMatchReport(){if(!recipients.length){notify('Analyse an awards PDF first.');return}const rows=[['Recipient Name','Email ID','Match Status','Recipient Segment','Award Categories','Ranks / Zones']];for(const r of recipients)rows.push([r.name,r.email||'',emailStatusLabel(r),r.segments.join('; '),[...new Set(r.awards.map(a=>a.category))].join('; '),r.awards.map(a=>[a.rank,a.zone].filter(Boolean).join(' · ')).filter(Boolean).join('; ')]);const csv='\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='choice-leadership-email-match-report.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('Email match report downloaded.')}
+function downloadEmailMatchReport(){if(!recipients.length){notify('Analyse an awards PDF first.');return}const rows=[['Recipient Name','ARN / INA Registration ID','Email ID','Match Status','Recipient Segment','Award Categories','Ranks / City Bands / Experience']];for(const r of recipients)rows.push([r.name,(r.identifiers||[]).join('; '),r.email||'',emailStatusLabel(r),r.segments.join('; '),[...new Set(r.awards.map(a=>a.category))].join('; '),r.awards.map(a=>[a.rank,a.zone].filter(Boolean).join(' · ')).filter(Boolean).join('; ')]);const csv='\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='choice-leadership-email-match-report.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('Email match report downloaded.')}
 
 function rankLabel(a){return a.rank?a.rank+' · ':''}
 function awardLine(a){return `${rankLabel(a)}${a.category}${a.zone?' ('+a.zone+')':''}`}
 function getSender(){return {name:$('senderName').value.trim()||'Leadership Team',title:$('senderTitle').value.trim(),brand:$('brandName').value.trim()||'Choice Mutual Fund',tone:$('tone').value}}
-function categoryParagraph(a,r){const c=categories.find(x=>x.key===a.categoryKey);if(!c)return '';const isOrg=(r.segments||[]).some(s=>['Banks','National Distributor','Regional Distributor'].includes(s));let text=c.copy;if(isOrg&&a.categoryKey==='new_investor')text='Your organisation’s efforts in bringing new investors into the mutual fund ecosystem deserve special appreciation.';if(isOrg&&a.categoryKey==='women_clients')text='Your organisation’s contribution towards encouraging greater participation by women investors is truly commendable.';return text}
+function categoryParagraph(a,r){const c=categories.find(x=>x.key===a.categoryKey);if(!c)return '';const isOrg=(r.segments||[]).some(s=>['Banks','National Distributor','Regional Distributor','Non-Individual Distributors','Registered Investment Advisers (INA Only)'].includes(s));let text=c.copy;if(isOrg&&a.categoryKey==='new_investor')text='Your organisation’s efforts in bringing new investors into the mutual fund ecosystem deserve special appreciation.';if(isOrg&&a.categoryKey==='women_clients')text='Your organisation’s contribution towards encouraging greater participation by women investors is truly commendable.';return text}
 function includeLeadershipSignature(){return $('includeLeadershipSignature')?.checked!==false}
 function buildDraft(r){
   const s=getSender(), awards=r.awards, multi=awards.length>1, a=awards[0];
@@ -191,7 +366,7 @@ function buildGeneric(){
 }
 function updateStats(){const awards=recipients.reduce((n,r)=>n+r.awards.length,0);const cats=new Set(recipients.flatMap(r=>r.awards.map(a=>a.categoryKey)));$('stats').style.display='grid';$('statRecipients').textContent=recipients.length;$('statAwards').textContent=awards;$('statCategories').textContent=cats.size;$('statEmails').textContent=recipients.filter(r=>r.emailStatus==='matched').length;$('downloadEmailReport').disabled=!recipients.length;$('genericSignoff').textContent=`${getSender().name} · ${getSender().title} · ${getSender().brand}`}
 function setStep(n){for(let i=1;i<=3;i++){$('step'+i).classList.toggle('active',i===n);$('step'+i).classList.toggle('done',i<n)}}
-function renderList(){const q=$('searchRecipients').value.toLowerCase();const shown=recipients.filter(r=>{const match=activeFilter==='all'||(activeFilter==='matched'?r.emailStatus==='matched':r.emailStatus!=='matched');const str=(r.name+' '+r.awards.map(a=>a.category+' '+a.zone+' '+a.rank).join(' ')).toLowerCase();return match&&str.includes(q)});$('queueSummary').textContent=`${shown.length} of ${recipients.length} recipients · select one to prepare their draft`;const list=$('recipientList');list.innerHTML='';if(!shown.length){list.innerHTML='<div class="empty-list">No recipients match this search.</div>';return}for(const r of shown){const b=document.createElement('button');b.className='recipient'+(selectedKey===r.key?' active':'');b.innerHTML=`<div class="recipient-top"><span class="recipient-name"></span><span class="award-count">${r.awards.length} ${r.awards.length===1?'award':'awards'}</span></div><div class="recipient-sub"></div>`;b.querySelector('.recipient-name').textContent=r.name;b.querySelector('.recipient-sub').textContent=(r.segments.join(' / ')||'Recipient')+' · '+emailStatusLabel(r);b.addEventListener('click',()=>selectRecipient(r.key));list.appendChild(b)}}
+function renderList(){const q=$('searchRecipients').value.toLowerCase();const shown=recipients.filter(r=>{const match=activeFilter==='all'||(activeFilter==='matched'?r.emailStatus==='matched':r.emailStatus!=='matched');const str=(r.name+' '+r.awards.map(a=>a.category+' '+a.zone+' '+a.rank).join(' ')).toLowerCase();return match&&str.includes(q)});$('queueSummary').textContent=`${shown.length} of ${recipients.length} recipients · select one to prepare their draft`;const list=$('recipientList');list.innerHTML='';if(!shown.length){list.innerHTML='<div class="empty-list">No recipients match this search.</div>';return}for(const r of shown){const b=document.createElement('button');b.className='recipient'+(selectedKey===r.key?' active':'');b.innerHTML=`<div class="recipient-top"><span class="recipient-name"></span><span class="award-count">${r.awards.length} ${r.awards.length===1?'award':'awards'}</span></div><div class="recipient-sub"></div>`;b.querySelector('.recipient-name').textContent=r.name;b.querySelector('.recipient-sub').textContent=(r.segments.join(' / ')||'Recipient')+(r.identifiers?.length?' · '+r.identifiers.join(', '):'')+' · '+emailStatusLabel(r);b.addEventListener('click',()=>selectRecipient(r.key));list.appendChild(b)}}
 function setDraftEditors(d){
   $('draftSubject').value=d.subject;
   $('draftBody').value=d.body;
@@ -204,8 +379,8 @@ function composerMarkup(extra=''){
 }
 function selectRecipient(key){
   selectedKey=key;genericMode=false;const r=recipients.find(x=>x.key===key);if(!r)return;renderList();const d=buildDraft(r);
-  const sourceAwards=r.awards.map(a=>`<div class="source-award"><span>${escapeHtml(awardLine(a))}</span><small>PDF p. ${a.page||'—'}</small></div>`).join('');
-  $('draftRecipientLabel').textContent=`${r.name} · ${r.awards.length} recognition${r.awards.length===1?'':'s'} · ${r.segments.join(' / ')}`;
+  const sourceAwards=r.awards.map(a=>`<div class="source-award"><span>${escapeHtml(awardLine(a))}</span><small>${a.identifier?escapeHtml(a.identifier)+' · ':''}PDF p. ${a.page||'—'}</small></div>`).join('');
+  $('draftRecipientLabel').textContent=`${r.name}${r.identifiers?.length?' · '+r.identifiers.join(', '):''} · ${r.awards.length} recognition${r.awards.length===1?'':'s'} · ${r.segments.join(' / ')}`;
   $('composer').innerHTML=`<div class="to-line"><span class="to-label">To</span><span class="to-value ${r.email?'':'missing-email'}">${escapeHtml(r.email||emailStatusLabel(r)+' — review the master workbook or enter an address manually in Outlook.')}</span></div><div class="review-warning">Review the extracted achievement details and recipient address before sending. This tool prepares drafts; it does not send emails.</div><div class="source-review"><h3>Extracted recognition · verify against source PDF</h3>${sourceAwards}</div>${composerMarkup()}`;
   setDraftEditors(d);enableActions(true);$('openOutlook').dataset.key=key;setStep(3);
 }
@@ -253,7 +428,7 @@ $('analyzeBtn').addEventListener('click',async()=>{if(!pdfFile)return;$('loading
 $('searchRecipients').addEventListener('input',renderList);document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderList()}));$('copySubject').addEventListener('click',()=>copyText(currentDraft().subject));$('copyBody').addEventListener('click',()=>copyText(currentDraft().body));$('copyFull').addEventListener('click',()=>{const r=recipients.find(x=>x.key===selectedKey);copyText((r?.email?'To: '+r.email+'\n':'')+'Subject: '+currentDraft().subject+'\n\n'+currentDraft().body)});$('openOutlook').addEventListener('click',openOutlook);$('loadGeneric').addEventListener('click',showGeneric);
 ['senderName','senderTitle','brandName','tone','includeLeadershipSignature'].forEach(id=>$(id).addEventListener('change',()=>{updateStats();if(genericMode)showGeneric();else if(selectedKey)selectRecipient(selectedKey)}));
 // Expose a tiny helper for QA without retaining uploaded file contents.
-window.choiceMailStudio = {getSummary:()=>({uniqueRecipients:recipients.length,totalAwards:recipients.reduce((n,r)=>n+r.awards.length,0),matchedEmails:recipients.filter(r=>r.email).length,segments:[...new Set(recipients.flatMap(r=>r.segments))]})};
+window.choiceMailStudio = {getSummary:()=>({uniqueRecipients:recipients.length,totalAwards:recipients.reduce((n,r)=>n+r.awards.length,0),matchedEmails:recipients.filter(r=>r.email).length,segments:[...new Set(recipients.flatMap(r=>r.segments))],registrationIds:recipients.reduce((n,r)=>n+(r.identifiers?.length||0),0)})};
 </script>
 
 
