@@ -93,7 +93,7 @@
           </div>
           <div class="card generic-panel">
             <div class="card-head"><div><h2>Generic community message</h2><p>A separate, non-personalised message for a broader distributor communication.</p></div><button class="btn btn-outline" id="loadGeneric">Open generic draft</button></div>
-            <div class="card-body"><div class="generic-info"><strong>When to use it</strong><br>For a collective appreciation email to the broader distribution fraternity, without recipient-level award details. Keep this separate from individual congratulatory notes.</div><div class="generic-info"><strong>Closing line</strong><br><span id="genericSignoff">Best Regards,</span><br><span class="badge" style="margin-top:9px">No sender signature included</span></div></div>
+            <div class="card-body"><div class="generic-info"><strong>When to use it</strong><br>For a collective appreciation email to the broader distribution fraternity, without recipient-level award details. Keep this separate from individual congratulatory notes.</div><div class="generic-info"><strong>Signature</strong><br>Provided by your default Outlook signature<br><span class="badge" style="margin-top:9px">No generated sign-off</span></div></div>
           </div>
         </div>
         <div class="footnote">Choice Leadership Mail Studio · Draft preparation only · Always verify recipient details and award information before sending.</div>
@@ -463,8 +463,8 @@ function buildDraft(r){
     :s.tone==='formal'
       ?'At Choice Mutual Fund, we value the role our distribution partners play in strengthening the industry. Your achievement is a testament to your dedication and contribution. Please accept my warm congratulations.'
       :'At Choice Mutual Fund, we deeply value our distribution partners. Your efforts reinforce the importance of trust, meaningful investor engagement and a shared commitment towards the growth of the industry.\n\nCongratulations once again on this well-deserved recognition. I look forward to continuing our association and achieving many more milestones together.';
-  const blocks=[greeting,intro,recognition,middle,...paragraphs,closing,'Best Regards,'].filter(Boolean);
-  return {subject:`Congratulations, ${r.name} | Partners in Excellence Awards`,body:blocks.join('\n\n')};
+  const blocks=[greeting,intro,recognition,middle,...paragraphs,closing].filter(Boolean);
+  return {subject:`Choice AMC: Congratulations, ${r.name} | Partners in Excellence Awards`,body:blocks.join('\n\n')};
 }
 function buildGeneric(){
   const s=getSender();
@@ -475,12 +475,11 @@ function buildGeneric(){
     'From bringing new investors into the mutual fund ecosystem and encouraging greater participation among women investors, to strengthening SIP participation, driving distribution growth and demonstrating entrepreneurial excellence, every achievement represents a valuable contribution to our industry’s progress.',
     'We extend our heartfelt congratulations to all the award recipients across Women Mutual Fund Distributors, Individual Mutual Fund Distributors, Banks, National Distributors and Regional Distributors.',
     'Your dedication inspires us to aim higher, strengthen our partnerships and create greater opportunities for investor participation.',
-    `At ${s.brand}, we value your partnership, celebrate your achievements and look forward to growing together.`,
-    'Best Regards,'
+    `At ${s.brand}, we value your partnership, celebrate your achievements and look forward to growing together.`
   ];
-  return {subject:'Celebrating Our Partners in Excellence | '+s.brand,body:blocks.join('\n\n')};
+  return {subject:'Choice AMC: Celebrating Our Partners in Excellence | '+s.brand,body:blocks.join('\n\n')};
 }
-function updateStats(){const awards=recipients.reduce((n,r)=>n+r.awards.length,0);const cats=new Set(recipients.flatMap(r=>r.awards.map(a=>a.categoryKey)));$('stats').style.display='grid';$('statRecipients').textContent=recipients.length;$('statAwards').textContent=awards;$('statCategories').textContent=cats.size;$('statEmails').textContent=recipients.filter(r=>r.emailStatus==='matched').length;$('downloadEmailReport').disabled=!recipients.length;$('genericSignoff').textContent='Best Regards,'}
+function updateStats(){const awards=recipients.reduce((n,r)=>n+r.awards.length,0);const cats=new Set(recipients.flatMap(r=>r.awards.map(a=>a.categoryKey)));$('stats').style.display='grid';$('statRecipients').textContent=recipients.length;$('statAwards').textContent=awards;$('statCategories').textContent=cats.size;$('statEmails').textContent=recipients.filter(r=>r.emailStatus==='matched').length;$('downloadEmailReport').disabled=!recipients.length;$('genericSignoff').textContent='Outlook default signature'}
 function setStep(n){for(let i=1;i<=3;i++){$('step'+i).classList.toggle('active',i===n);$('step'+i).classList.toggle('done',i<n)}}
 function renderList(){const q=$('searchRecipients').value.toLowerCase();const shown=recipients.filter(r=>{const match=activeFilter==='all'||(activeFilter==='matched'?r.emailStatus==='matched':r.emailStatus!=='matched');const str=(r.name+' '+(r.identifiers||[]).join(' ')+' '+r.awards.map(a=>a.category+' '+a.zone+' '+a.rank).join(' ')).toLowerCase();return match&&str.includes(q)});$('queueSummary').textContent=`${shown.length} of ${recipients.length} recipients · select one to prepare their draft`;const list=$('recipientList');list.innerHTML='';if(!shown.length){list.innerHTML='<div class="empty-list">No recipients match this search.</div>';return}for(const r of shown){const b=document.createElement('button');b.className='recipient'+(selectedKey===r.key?' active':'');b.innerHTML=`<div class="recipient-top"><span class="recipient-name"></span><span class="award-count">${r.awards.length} ${r.awards.length===1?'award':'awards'}</span></div><div class="recipient-sub"></div>`;b.querySelector('.recipient-name').textContent=r.name;b.querySelector('.recipient-sub').textContent=(r.segments.join(' / ')||'Recipient')+(r.identifiers?.length?' · '+r.identifiers.join(', '):'')+' · '+emailStatusLabel(r);b.addEventListener('click',()=>selectRecipient(r.key));list.appendChild(b)}}
 function setDraftEditors(d){
