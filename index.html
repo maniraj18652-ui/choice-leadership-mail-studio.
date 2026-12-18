@@ -57,7 +57,7 @@
           <div class="field"><label>Writing style</label><select id="tone"><option value="leadership">Warm leadership note</option><option value="formal">Formal and distinguished</option><option value="concise">Concise and personal</option></select></div>
           <div class="field"><label class="signature-option"><input type="checkbox" id="includeLeadershipSignature" checked> Include leadership sign-off in the draft</label><span class="hint">Include the Deputy CEO's sign-off in the formatted email. Untick this if you prefer to add a signature from Outlook.</span></div>
           <div class="separator"></div>
-          <div class="field"><label>Outlook handoff · readable email</label><span class="hint">The main button opens a new Outlook compose message with the matched recipient, subject and readable body. Use Copy Calibri 11 bold email and paste it into Outlook's body to preserve the HTML styling without connecting your mailbox.</span></div>
+          <div class="field"><label>Outlook handoff · readable email</label><span class="hint">Click Copy Calibri 11 + Open Outlook. The app copies the rich Calibri 11 email and opens a new Outlook compose message with the recipient and subject prefilled. In Outlook, click the body, press Ctrl+A, then Ctrl+V to apply the formatting.</span></div>
           <div class="field"><a href="/outlook-addin/manifest.xml" target="_blank" rel="noopener" style="font-size:11px;color:#8b693c;font-weight:700">Download Choice Outlook add-in manifest</a> <span style="color:#8a969d;font-size:10px">·</span> <a href="/outlook-addin/README.md" target="_blank" rel="noopener" style="font-size:11px;color:#8b693c;font-weight:700">IT deployment instructions</a></div>
           <div class="review-warning">If an exact recipient email is not found, Outlook opens with the To field blank. You can enter it before sending. The app never sends the email automatically.</div>
           <button class="btn btn-primary w100" id="analyzeBtn" disabled><span>Analyse PDF and generate drafts</span><span>→</span></button>
@@ -87,7 +87,7 @@
               <div class="recipient-list" id="recipientList"></div>
             </div>
             <div class="card compose-card">
-              <div class="compose-head"><div><h2>03 · Leadership email draft</h2><p id="draftRecipientLabel">Select a recipient from the queue.</p></div><div class="compose-actions"><button class="btn btn-outline" id="copySubject" disabled>Copy subject</button><button class="btn btn-outline" id="copyBody" disabled>Copy body</button><button class="btn btn-soft" id="copyFormatted" disabled>Copy Calibri 11 bold email</button><button class="btn btn-outline" id="copyFull" disabled>Copy full email</button><button class="btn btn-gold" id="openOutlook" disabled>Open Outlook draft ↗</button></div></div>
+              <div class="compose-head"><div><h2>03 · Leadership email draft</h2><p id="draftRecipientLabel">Select a recipient from the queue.</p></div><div class="compose-actions"><button class="btn btn-outline" id="copySubject" disabled>Copy subject</button><button class="btn btn-outline" id="copyBody" disabled>Copy body</button><button class="btn btn-soft" id="copyFormatted" disabled>Copy Calibri 11 bold email</button><button class="btn btn-outline" id="copyFull" disabled>Copy full email</button><button class="btn btn-gold" id="openOutlook" disabled>Copy Calibri 11 + Open Outlook ↗</button></div></div>
               <div class="compose-body" id="composer"><div class="welcome" style="min-height:270px;box-shadow:none;border:0"><h2 style="font-size:17px">Choose a recipient to begin.</h2><p>The draft will appear here with their achievements, category-specific appreciation and the leadership signature.</p></div></div>
             </div>
           </div>
@@ -536,7 +536,7 @@ function buildFormattedEmail(body){
 }
 function updateEmailPreview(){const el=$('emailPreview');if(el)el.innerHTML=buildFormattedEmail($('draftBody')?.value||'')}
 function composerMarkup(extra=''){
-  return `${extra}<div class="subject-view"><label>Email subject</label><input class="draft-input" id="draftSubject" value=""></div><div class="body-view"><label>Email message</label><textarea class="draft-textarea" id="draftBody"></textarea></div><div class="formatted-preview-wrap"><div class="formatted-preview-title">Formatted email preview · Outlook HTML</div><div class="email-preview" id="emailPreview"></div></div><div class="compose-foot"><span>Formatted output: Calibri 11 pt with bold recipient, rank, category and award details. To retain styling in Outlook without an add-in, click Copy Calibri 11 bold email, open the draft, click in the message body and paste. The direct link alone fills plain text.</span></div>`;
+  return `${extra}<div class="subject-view"><label>Email subject</label><input class="draft-input" id="draftSubject" value=""></div><div class="body-view"><label>Email message</label><textarea class="draft-textarea" id="draftBody"></textarea></div><div class="formatted-preview-wrap"><div class="formatted-preview-title">Formatted email preview · Outlook HTML</div><div class="email-preview" id="emailPreview"></div></div><div class="compose-foot"><span>Calibri 11 pt with bold recipient, rank, category and award details is copied automatically when you open Outlook. Click in the Outlook body, press Ctrl+A, then Ctrl+V to replace the plain-text body with the formatted email.</span></div>`;
 }
 function selectRecipient(key){
   selectedKey=key;genericMode=false;const r=recipients.find(x=>x.key===key);if(!r)return;renderList();const d=buildDraft(r);
@@ -579,16 +579,28 @@ function getOutlookTargetUrl(bodyValue){
   // Encode values individually. Never alter the host (periods in outlook.office.com).
   return base+'?'+params.join('&');
 }
-function openOutlook(){
+async function openOutlook(){
   const d=currentDraft();
-  // Always send a readable body. The old Base64 HTML token is intentionally disabled
-  // so it cannot appear literally in Outlook when an admin add-in is not active.
+  // Start writing rich HTML to the clipboard from the user's click, then open
+  // Outlook with the subject, matched recipient and readable text fallback.
+  const copyPromise=copyFormattedEmail(true);
   const outlookTab=window.open(getOutlookTargetUrl(d.body),'_blank');
-  if(!outlookTab){notify('Please allow pop-ups for this website, then click Open Outlook draft again.');return;}
+  if(!outlookTab){
+    const copied=await copyPromise;
+    notify(copied
+      ?'Formatted Calibri 11 email copied. Allow pop-ups and click the Outlook button again.'
+      :'Please allow pop-ups for this website, then click the Outlook button again.');
+    return;
+  }
+  const copied=await copyPromise;
   const to=(!genericMode&&selectedKey)?(recipients.find(x=>x.key===selectedKey)?.email||''):'';
-  notify(to
-    ?'Opening Outlook with the recipient, subject and complete readable message prefilled.'
-    :'Opening Outlook with the subject and complete readable message prefilled. Enter the recipient in To.');
+  if(copied){
+    notify(to
+      ?'Outlook is open with recipient and subject filled. Click the message body, press Ctrl+A, then Ctrl+V to apply Calibri 11 and bold formatting.'
+      :'Outlook is open with subject and body filled. Add the recipient, then click the body and press Ctrl+A, Ctrl+V to apply Calibri 11 and bold formatting.');
+  }else{
+    notify('Outlook is open with readable text. Use Copy Calibri 11 bold email, then paste it into the message body.');
+  }
 }
 function prepareAfterParse(parsed){recipients=parsed.recipients;matchContacts();if(!recipients.length){throw new Error('No recipient records could be extracted. The PDF may be scanned or use a different layout. Try a text-based PDF or provide a structured CSV.')}$('welcome').style.display='none';$('results').style.display='block';updateStats();const notes=$('parseNotes');if(parsed.pageNotes.length){notes.textContent='Review needed: '+parsed.pageNotes.join(' ');notes.classList.add('show')}else{notes.textContent='';notes.classList.remove('show')}selectedKey=recipients[0].key;renderList();selectRecipient(selectedKey);setStep(2);if(parsed.pageNotes.length)notify(`Imported with ${parsed.pageNotes.length} page review note(s). Check the extraction notes.`);else notify(`Ready: ${recipients.length} unique recipients consolidated.`)}
 
