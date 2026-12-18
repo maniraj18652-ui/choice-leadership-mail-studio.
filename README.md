@@ -8,12 +8,12 @@ The app extracts winners, runner-ups, ARN / INA registration identifiers, catego
 Upload the contact workbook or CSV with an Email ID column and ARN / INA registration column. The app matches ARN / INA first, then falls back to exact full-name matching. Multiple email IDs for one registration record are flagged as ambiguous. The email match report records the match basis.
 
 ## Generated email body
-Individual and generic award emails finish with **Best Regards,**. No sender name, designation, company sign-off or manually generated signature is added, so the user's default Outlook signature can remain separate.
+Individual and generic award emails do not append **Best Regards** or any sender name, designation or company sign-off. The user's default Outlook signature supplies the sign-off.
 
 The formatted HTML preview and **Copy Calibri 11 bold body** use **Calibri, 11 pt**, with bold recipient names, ranks, categories, city / experience bands and award highlights. Bullets and paragraph spacing are retained.
 
 ## Outlook flow: recipient and subject only
-Click **Open Outlook (To + Subject)**. The direct Outlook Web compose link contains only:
+Both individual and generic email subjects start with **Choice AMC:**. Click **Open Outlook (To + Subject)**. The direct Outlook Web compose link contains only:
 - The matched recipient email, when available.
 - The generated subject line.
 
