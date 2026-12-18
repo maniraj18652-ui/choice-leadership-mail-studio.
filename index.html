@@ -495,7 +495,7 @@ function formatEmailInline(value){
   html=html.replace(/Partners in Excellence Awards/g,'<strong>Partners in Excellence Awards</strong>');
   html=html.replace(/Choice Mutual Fund/g,'<strong>Choice Mutual Fund</strong>');
   html=html.replace(/AMFI/g,'<strong>AMFI</strong>');
-  html=html.replace(/\\b(Winner|1st Runner-up|2nd Runner-up)\\b/g,'<strong>$1</strong>');
+  html=html.replace(/\b(Winner|1st Runner-up|2nd Runner-up)\b/g,'<strong>$1</strong>');
   return html;
 }
 function formatAwardHtml(value){
