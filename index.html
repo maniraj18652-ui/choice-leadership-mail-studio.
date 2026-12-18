@@ -510,7 +510,7 @@ function formatEmailInline(value){
 function formatAwardHtml(value){
   const raw=String(value||'').replace(/^[•–-]\s*/,'');
   const m=raw.match(/^(Winner|1st Runner-up|2nd Runner-up)\s*[·—-]\s*(.*)$/i);
-  return m?'<strong>'+escapeHtml(m[1])+'</strong> &nbsp;<strong>'+formatEmailInline(m[2])+'</strong>':formatEmailInline(raw);
+  return m?'<strong>'+escapeHtml(m[1])+'</strong> &nbsp;'+formatEmailInline(m[2]):formatEmailInline(raw);
 }
 function buildFormattedEmail(body){
   const blocks=String(body||'').replace(/\r\n/g,'\n').trim().split(/\n\s*\n/).filter(Boolean);
