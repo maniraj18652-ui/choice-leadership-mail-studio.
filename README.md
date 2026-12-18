@@ -10,15 +10,14 @@ Upload the contact workbook or CSV with an Email ID column and ARN / INA registr
 ## Email styling
 The formatted HTML preview and **Copy Calibri 11 bold email** action generate email content in **Calibri, 11 pt**. Bold emphasis is applied to the recipient name, award rank, award category, city / experience band, key award heading and leadership sender name. Paragraph spacing and achievement bullets are retained.
 
-To preserve this rich formatting in Outlook without an Outlook add-in:
-1. Click **Copy Calibri 11 bold email**.
-2. Open the Outlook draft.
-3. Click in the Outlook message body and paste.
+## One-button Outlook workflow
+Click **Copy Calibri 11 + Open Outlook**. The app copies the rich HTML and opens Outlook Web with the recipient (when matched), subject and readable message body already prefilled. In Outlook:
+1. Click inside the message body.
+2. Press **Ctrl+A**.
+3. Press **Ctrl+V** to replace the plain-text fallback with the copied Calibri 11 bold HTML email.
+4. Review and click **Send**.
 
-## Outlook draft
-Click **Open Outlook draft** to open the Outlook Web compose deeplink in the current signed-in browser session. A matched recipient, subject and complete readable plain-text body are prefilled. If there is no matched email, the To field stays blank. The user reviews and sends the message manually.
+The browser cannot silently paste into Outlook's separate editor, so the final paste action is required. The direct Outlook compose deeplink itself accepts plain text, not rich HTML. The copy-and-open button does both preparation steps together without connecting the website to your mailbox.
 
-The direct Outlook compose deeplink accepts a plain-text body, not a rich HTML body. Therefore the direct link cannot itself set Calibri 11 or bold formatting. Use the formatted-copy steps above to apply the requested appearance without connecting the website to your mailbox. The website does not connect to Microsoft Graph, request the Outlook password, or send messages.
-
-## Privacy
-PDF and recipient workbook data are processed locally in the browser. The website does not upload these files to an application backend or connect to the user's Outlook mailbox.
+## Outlook draft and privacy
+The website uses the Outlook Web compose deeplink in the current signed-in browser session. It does not connect to Microsoft Graph, request the Outlook password, or send messages. PDF and recipient workbook data are processed locally in the browser and are not uploaded to an application backend.
